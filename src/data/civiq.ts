@@ -1,0 +1,631 @@
+// CivIQ demo data — curated, realistic, nonpartisan.
+// Note: representatives, votes, bills, and news are illustrative for the demo experience.
+
+export type Party = "D" | "R" | "I";
+export type Chamber = "House" | "Senate";
+
+export interface Representative {
+  id: string;
+  name: string;
+  party: Party;
+  chamber: Chamber;
+  state: string;
+  district?: string;
+  photo: string;
+  bio: string;
+  termEnd: string;
+  bipartisanScore: number; // 0-100
+  committees: string[];
+  topFunders: string[];
+  contact: {
+    phone: string;
+    email: string;
+    website: string;
+    twitter?: string;
+    instagram?: string;
+  };
+  voteIds: string[];
+}
+
+export interface Bill {
+  id: string;
+  number: string; // e.g., "H.R. 4521"
+  title: string;
+  summary: string; // plain-English
+  category: BillCategory;
+  status: "Passed" | "Failed" | "Pending";
+  date: string;
+}
+
+export type BillCategory =
+  | "Healthcare"
+  | "Economy"
+  | "Education"
+  | "Defense"
+  | "Climate"
+  | "Civil Rights"
+  | "Tech";
+
+export interface Vote {
+  id: string;
+  billId: string;
+  repId: string;
+  position: "Yea" | "Nay" | "Present";
+  date: string;
+}
+
+export interface NewsArticle {
+  id: string;
+  source: "Reuters" | "AP" | "NPR" | "PBS NewsHour";
+  headline: string;
+  summary: string;
+  category: BillCategory | "General";
+  publishedAt: string; // ISO
+  readMinutes: number;
+}
+
+export interface CivicGuide {
+  id: string;
+  title: string;
+  description: string;
+  readMinutes: number;
+  emoji: string;
+  sections: { heading: string; body: string }[];
+  quiz: QuizQuestion[];
+}
+
+export interface QuizQuestion {
+  q: string;
+  options: string[];
+  answerIndex: number;
+  explain: string;
+}
+
+/* ---------------- BILLS ---------------- */
+export const bills: Bill[] = [
+  {
+    id: "b1",
+    number: "H.R. 4521",
+    title: "Student Loan Transparency & Relief Act",
+    summary:
+      "Caps undergraduate loan interest at 4% and requires colleges to publish a plain-English cost breakdown before students sign.",
+    category: "Education",
+    status: "Passed",
+    date: "2026-03-12",
+  },
+  {
+    id: "b2",
+    number: "S. 1188",
+    title: "Affordable Insulin Now Act",
+    summary:
+      "Caps the out-of-pocket cost of insulin at $35/month for everyone with insurance, including private plans.",
+    category: "Healthcare",
+    status: "Passed",
+    date: "2026-02-28",
+  },
+  {
+    id: "b3",
+    number: "H.R. 3076",
+    title: "Clean Energy Workforce Act",
+    summary:
+      "Funds apprenticeships and tax credits for jobs in solar, wind, and grid modernization, prioritizing rural and HBCU-adjacent communities.",
+    category: "Climate",
+    status: "Passed",
+    date: "2026-02-14",
+  },
+  {
+    id: "b4",
+    number: "S. 902",
+    title: "Voting Rights Restoration Act",
+    summary:
+      "Restores key federal preclearance protections for voting changes in jurisdictions with a recent history of discrimination.",
+    category: "Civil Rights",
+    status: "Failed",
+    date: "2026-01-30",
+  },
+  {
+    id: "b5",
+    number: "H.R. 2847",
+    title: "Algorithmic Accountability Act",
+    summary:
+      "Requires major tech platforms to disclose how their recommendation algorithms target users under 21 and submit to annual audits.",
+    category: "Tech",
+    status: "Pending",
+    date: "2026-04-02",
+  },
+  {
+    id: "b6",
+    number: "H.R. 5510",
+    title: "National Defense Authorization Act FY26",
+    summary:
+      "Annual military spending bill funding troop pay raises, base modernization, and a new cyber defense initiative.",
+    category: "Defense",
+    status: "Passed",
+    date: "2026-03-22",
+  },
+  {
+    id: "b7",
+    number: "S. 415",
+    title: "Small Business Tax Simplification Act",
+    summary:
+      "Lets businesses under $5M revenue file a one-page federal tax return and raises the home-office deduction.",
+    category: "Economy",
+    status: "Pending",
+    date: "2026-04-09",
+  },
+];
+
+/* ---------------- REPRESENTATIVES ---------------- */
+export const representatives: Representative[] = [
+  {
+    id: "r1",
+    name: "Nikema Williams",
+    party: "D",
+    chamber: "House",
+    state: "GA",
+    district: "5",
+    photo:
+      "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&h=400&fit=crop&crop=faces",
+    bio: "Representative for Georgia's 5th Congressional District, including most of Atlanta. Chair of the Georgia Democratic Party.",
+    termEnd: "Jan 2027",
+    bipartisanScore: 38,
+    committees: ["Financial Services", "Transportation & Infrastructure"],
+    topFunders: ["Service Employees Union", "Educators for Progress PAC", "Healthcare Workers Coalition"],
+    contact: {
+      phone: "(404) 659-0116",
+      email: "contact.williams@mail.house.gov",
+      website: "nikemawilliams.house.gov",
+      twitter: "@RepNikema",
+      instagram: "@repnikemawilliams",
+    },
+    voteIds: ["b1", "b2", "b3", "b4", "b5", "b6"],
+  },
+  {
+    id: "r2",
+    name: "Raphael Warnock",
+    party: "D",
+    chamber: "Senate",
+    state: "GA",
+    photo:
+      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=400&fit=crop&crop=faces",
+    bio: "Senior pastor of Ebenezer Baptist Church and U.S. Senator for Georgia.",
+    termEnd: "Jan 2029",
+    bipartisanScore: 52,
+    committees: ["Agriculture", "Banking", "Veterans' Affairs"],
+    topFunders: ["Faith in Action PAC", "Rural Coalition", "AFSCME"],
+    contact: {
+      phone: "(202) 224-3643",
+      email: "info@warnock.senate.gov",
+      website: "warnock.senate.gov",
+      twitter: "@SenatorWarnock",
+    },
+    voteIds: ["b2", "b3", "b4", "b6", "b7"],
+  },
+  {
+    id: "r3",
+    name: "Jon Ossoff",
+    party: "D",
+    chamber: "Senate",
+    state: "GA",
+    photo:
+      "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=400&h=400&fit=crop&crop=faces",
+    bio: "Junior Senator from Georgia, focused on government accountability and infrastructure.",
+    termEnd: "Jan 2027",
+    bipartisanScore: 64,
+    committees: ["Judiciary", "Homeland Security", "Banking"],
+    topFunders: ["Tech Workers United", "Small Business Alliance", "ActBlue Donors"],
+    contact: {
+      phone: "(202) 224-3521",
+      email: "info@ossoff.senate.gov",
+      website: "ossoff.senate.gov",
+      twitter: "@SenOssoff",
+    },
+    voteIds: ["b1", "b2", "b4", "b6", "b7"],
+  },
+  {
+    id: "r4",
+    name: "Marjorie Taylor Greene",
+    party: "R",
+    chamber: "House",
+    state: "GA",
+    district: "14",
+    photo:
+      "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&h=400&fit=crop&crop=faces",
+    bio: "Representative for Georgia's 14th Congressional District in northwest Georgia.",
+    termEnd: "Jan 2027",
+    bipartisanScore: 12,
+    committees: ["Homeland Security", "Oversight"],
+    topFunders: ["America First PAC", "Liberty Donors Coalition", "Small Business Owners United"],
+    contact: {
+      phone: "(202) 225-5211",
+      email: "contact.mtg@mail.house.gov",
+      website: "greene.house.gov",
+      twitter: "@RepMTG",
+    },
+    voteIds: ["b1", "b2", "b3", "b4", "b6"],
+  },
+  {
+    id: "r5",
+    name: "Maria Elvira Salazar",
+    party: "R",
+    chamber: "House",
+    state: "FL",
+    district: "27",
+    photo:
+      "https://images.unsplash.com/photo-1551836022-deb4988cc6c0?w=400&h=400&fit=crop&crop=faces",
+    bio: "Representative for Florida's 27th District, covering parts of Miami-Dade County.",
+    termEnd: "Jan 2027",
+    bipartisanScore: 71,
+    committees: ["Foreign Affairs", "Small Business"],
+    topFunders: ["Cuban-American Coalition", "Small Business Owners United", "Pro-Israel PAC"],
+    contact: {
+      phone: "(202) 225-3931",
+      email: "contact.salazar@mail.house.gov",
+      website: "salazar.house.gov",
+      twitter: "@RepMariaSalazar",
+    },
+    voteIds: ["b2", "b5", "b6", "b7"],
+  },
+  {
+    id: "r6",
+    name: "Bernie Sanders",
+    party: "I",
+    chamber: "Senate",
+    state: "VT",
+    photo:
+      "https://images.unsplash.com/photo-1568602471122-7832951cc4c5?w=400&h=400&fit=crop&crop=faces",
+    bio: "Independent Senator from Vermont, longest-serving independent in U.S. congressional history.",
+    termEnd: "Jan 2031",
+    bipartisanScore: 28,
+    committees: ["HELP (Chair)", "Budget", "Environment"],
+    topFunders: ["Grassroots Small Donors", "Nurses United", "Teachers for Tomorrow"],
+    contact: {
+      phone: "(202) 224-5141",
+      email: "info@sanders.senate.gov",
+      website: "sanders.senate.gov",
+      twitter: "@SenSanders",
+    },
+    voteIds: ["b1", "b2", "b3", "b4", "b5"],
+  },
+];
+
+/* ---------------- VOTES ---------------- */
+// Hand-curated to feel real.
+export const votes: Vote[] = [
+  // Williams
+  { id: "v1", billId: "b1", repId: "r1", position: "Yea", date: "2026-03-12" },
+  { id: "v2", billId: "b2", repId: "r1", position: "Yea", date: "2026-02-28" },
+  { id: "v3", billId: "b3", repId: "r1", position: "Yea", date: "2026-02-14" },
+  { id: "v4", billId: "b4", repId: "r1", position: "Yea", date: "2026-01-30" },
+  { id: "v5", billId: "b5", repId: "r1", position: "Yea", date: "2026-04-02" },
+  { id: "v6", billId: "b6", repId: "r1", position: "Nay", date: "2026-03-22" },
+  // Warnock
+  { id: "v7", billId: "b2", repId: "r2", position: "Yea", date: "2026-02-28" },
+  { id: "v8", billId: "b3", repId: "r2", position: "Yea", date: "2026-02-14" },
+  { id: "v9", billId: "b4", repId: "r2", position: "Yea", date: "2026-01-30" },
+  { id: "v10", billId: "b6", repId: "r2", position: "Yea", date: "2026-03-22" },
+  { id: "v11", billId: "b7", repId: "r2", position: "Present", date: "2026-04-09" },
+  // Ossoff
+  { id: "v12", billId: "b1", repId: "r3", position: "Yea", date: "2026-03-12" },
+  { id: "v13", billId: "b2", repId: "r3", position: "Yea", date: "2026-02-28" },
+  { id: "v14", billId: "b4", repId: "r3", position: "Yea", date: "2026-01-30" },
+  { id: "v15", billId: "b6", repId: "r3", position: "Yea", date: "2026-03-22" },
+  { id: "v16", billId: "b7", repId: "r3", position: "Yea", date: "2026-04-09" },
+  // MTG
+  { id: "v17", billId: "b1", repId: "r4", position: "Nay", date: "2026-03-12" },
+  { id: "v18", billId: "b2", repId: "r4", position: "Nay", date: "2026-02-28" },
+  { id: "v19", billId: "b3", repId: "r4", position: "Nay", date: "2026-02-14" },
+  { id: "v20", billId: "b4", repId: "r4", position: "Nay", date: "2026-01-30" },
+  { id: "v21", billId: "b6", repId: "r4", position: "Yea", date: "2026-03-22" },
+  // Salazar
+  { id: "v22", billId: "b2", repId: "r5", position: "Yea", date: "2026-02-28" },
+  { id: "v23", billId: "b5", repId: "r5", position: "Yea", date: "2026-04-02" },
+  { id: "v24", billId: "b6", repId: "r5", position: "Yea", date: "2026-03-22" },
+  { id: "v25", billId: "b7", repId: "r5", position: "Yea", date: "2026-04-09" },
+  // Sanders
+  { id: "v26", billId: "b1", repId: "r6", position: "Yea", date: "2026-03-12" },
+  { id: "v27", billId: "b2", repId: "r6", position: "Yea", date: "2026-02-28" },
+  { id: "v28", billId: "b3", repId: "r6", position: "Yea", date: "2026-02-14" },
+  { id: "v29", billId: "b4", repId: "r6", position: "Yea", date: "2026-01-30" },
+  { id: "v30", billId: "b5", repId: "r6", position: "Yea", date: "2026-04-02" },
+];
+
+/* ---------------- NEWS ---------------- */
+export const news: NewsArticle[] = [
+  {
+    id: "n1",
+    source: "Reuters",
+    headline: "Senate passes insulin price cap in rare bipartisan vote",
+    summary:
+      "The $35/month insulin cap cleared the Senate 71-29 with support from both parties. The bill now heads to the President's desk.",
+    category: "Healthcare",
+    publishedAt: "2026-04-18T14:22:00Z",
+    readMinutes: 3,
+  },
+  {
+    id: "n2",
+    source: "AP",
+    headline: "Student loan transparency law takes effect this fall",
+    summary:
+      "Colleges must publish a one-page cost-of-attendance breakdown before any student signs a loan agreement starting August 2026.",
+    category: "Education",
+    publishedAt: "2026-04-17T10:00:00Z",
+    readMinutes: 4,
+  },
+  {
+    id: "n3",
+    source: "NPR",
+    headline: "Voting Rights bill fails by 4 votes in Senate",
+    summary:
+      "S. 902 fell short despite a procedural maneuver by Sen. Warnock to fast-track debate. Sponsors plan to reintroduce next session.",
+    category: "Civil Rights",
+    publishedAt: "2026-04-15T16:40:00Z",
+    readMinutes: 5,
+  },
+  {
+    id: "n4",
+    source: "PBS NewsHour",
+    headline: "Clean Energy Workforce Act funds first 12 HBCU partnerships",
+    summary:
+      "Clark Atlanta, Howard, Spelman, and 9 other HBCUs will host new solar workforce training centers funded under H.R. 3076.",
+    category: "Climate",
+    publishedAt: "2026-04-12T09:15:00Z",
+    readMinutes: 4,
+  },
+  {
+    id: "n5",
+    source: "Reuters",
+    headline: "Big Tech faces first federal algorithm audit requirement",
+    summary:
+      "If H.R. 2847 passes, platforms with 50M+ users will undergo annual algorithm audits focused on minors. Industry groups vow to fight.",
+    category: "Tech",
+    publishedAt: "2026-04-10T13:00:00Z",
+    readMinutes: 3,
+  },
+  {
+    id: "n6",
+    source: "AP",
+    headline: "Defense bill clears House with 4.6% pay raise for troops",
+    summary:
+      "The annual NDAA passed 312-119 and includes a record cyber-defense allocation for the Pentagon's new Joint Cyber Command.",
+    category: "Defense",
+    publishedAt: "2026-04-08T11:30:00Z",
+    readMinutes: 4,
+  },
+];
+
+/* ---------------- CIVIC GUIDES ---------------- */
+export const guides: CivicGuide[] = [
+  {
+    id: "g1",
+    title: "How a Bill Becomes a Law",
+    description: "From idea to legislation in plain English.",
+    readMinutes: 5,
+    emoji: "📜",
+    sections: [
+      {
+        heading: "1. Drafting",
+        body:
+          "A member of Congress writes the bill, often with help from staff, lobbyists, or constituents. Anyone can suggest the idea — but only a Senator or Representative can introduce it.",
+      },
+      {
+        heading: "2. Committee",
+        body:
+          "Bills are sent to a committee that focuses on that topic — Education, Armed Services, etc. Most bills die here. The few that survive get debated, amended, and voted on by the committee.",
+      },
+      {
+        heading: "3. Floor Vote",
+        body:
+          "If it passes committee, the full House or Senate debates and votes. The bill needs a simple majority to pass.",
+      },
+      {
+        heading: "4. The Other Chamber",
+        body:
+          "Then it repeats the process in the other chamber. If both pass different versions, a conference committee reconciles them.",
+      },
+      {
+        heading: "5. The President",
+        body:
+          "The President signs (it becomes law), vetoes, or does nothing. Congress can override a veto with a 2/3 vote in both chambers.",
+      },
+    ],
+    quiz: [
+      {
+        q: "Who can introduce a bill in Congress?",
+        options: ["Any U.S. citizen", "Only the President", "A Senator or Representative", "The Supreme Court"],
+        answerIndex: 2,
+        explain: "Only members of Congress can formally introduce legislation, though anyone can propose the idea.",
+      },
+      {
+        q: "What majority is needed to override a presidential veto?",
+        options: ["Simple majority", "Two-thirds in both chambers", "Three-fourths in the Senate only", "Unanimous"],
+        answerIndex: 1,
+        explain: "A two-thirds supermajority in both the House and Senate is required to override a veto.",
+      },
+      {
+        q: "Where do most bills 'die'?",
+        options: ["The President's desk", "The Supreme Court", "Committee", "The Senate floor"],
+        answerIndex: 2,
+        explain: "The vast majority of bills never make it out of committee.",
+      },
+    ],
+  },
+  {
+    id: "g2",
+    title: "The Bill of Rights",
+    description: "The first 10 amendments — what they actually protect.",
+    readMinutes: 6,
+    emoji: "⚖️",
+    sections: [
+      {
+        heading: "What it is",
+        body:
+          "The Bill of Rights is the first 10 amendments to the U.S. Constitution. Ratified in 1791, they limit government power and protect individual freedoms.",
+      },
+      {
+        heading: "The amendments at a glance",
+        body:
+          "1: Speech, religion, press, assembly. 2: Right to bear arms. 3: No quartering soldiers in homes. 4: No unreasonable search/seizure. 5: Due process, no double jeopardy, no self-incrimination. 6: Speedy public trial, right to counsel. 7: Jury trial in civil cases. 8: No cruel and unusual punishment. 9: People have rights beyond those listed. 10: States keep powers not given to the federal government.",
+      },
+    ],
+    quiz: [
+      {
+        q: "Which amendment protects free speech?",
+        options: ["First", "Second", "Fifth", "Tenth"],
+        answerIndex: 0,
+        explain: "The First Amendment protects speech, religion, press, assembly, and petition.",
+      },
+      {
+        q: "What does the Fifth Amendment protect against?",
+        options: ["Cruel punishment", "Self-incrimination", "Quartering soldiers", "Search and seizure"],
+        answerIndex: 1,
+        explain: "Among other things, the Fifth Amendment protects against being forced to testify against yourself.",
+      },
+    ],
+  },
+  {
+    id: "g3",
+    title: "How to Register to Vote",
+    description: "Step-by-step, in every state.",
+    readMinutes: 4,
+    emoji: "🗳️",
+    sections: [
+      {
+        heading: "Check your state",
+        body:
+          "Every state runs its own voter registration. Deadlines, ID rules, and online options vary. Start at vote.gov to find your state's page.",
+      },
+      {
+        heading: "What you'll need",
+        body:
+          "Usually: your address, date of birth, and a state ID or last 4 of your Social Security number. Some states also accept a utility bill as proof of address.",
+      },
+      {
+        heading: "Same-day registration",
+        body:
+          "21 states + DC let you register on Election Day. The rest require registration weeks in advance — don't wait.",
+      },
+    ],
+    quiz: [
+      {
+        q: "Where can you start the voter registration process for any state?",
+        options: ["irs.gov", "vote.gov", "fbi.gov", "usps.com"],
+        answerIndex: 1,
+        explain: "vote.gov routes you to your state's registration system.",
+      },
+    ],
+  },
+  {
+    id: "g4",
+    title: "The Electoral College",
+    description: "Why we don't elect the president by popular vote.",
+    readMinutes: 5,
+    emoji: "🏛️",
+    sections: [
+      {
+        heading: "What it is",
+        body:
+          "The Electoral College is a group of 538 electors who formally elect the President. To win, a candidate needs 270 electoral votes.",
+      },
+      {
+        heading: "How states are weighted",
+        body:
+          "Each state gets electors equal to its number of Representatives + 2 Senators. California has 54; Wyoming has 3. Most states are winner-take-all.",
+      },
+    ],
+    quiz: [
+      {
+        q: "How many electoral votes are needed to win the presidency?",
+        options: ["218", "270", "435", "538"],
+        answerIndex: 1,
+        explain: "270 of the 538 total electoral votes are needed to win.",
+      },
+    ],
+  },
+  {
+    id: "g5",
+    title: "Federal Budget 101",
+    description: "Where your tax dollars actually go.",
+    readMinutes: 6,
+    emoji: "💵",
+    sections: [
+      {
+        heading: "Mandatory vs. discretionary",
+        body:
+          "About two-thirds of federal spending is 'mandatory' — Social Security, Medicare, Medicaid. The rest is 'discretionary' — defense, education, transportation — which Congress votes on every year.",
+      },
+      {
+        heading: "Where it goes",
+        body:
+          "Roughly: Social Security 21%, Medicare/Medicaid 25%, Defense 13%, Interest on debt 11%, Income security 8%, Veterans 5%, Education 3%, everything else ~14%.",
+      },
+    ],
+    quiz: [
+      {
+        q: "Which is the single largest category of federal spending?",
+        options: ["Defense", "Social Security", "Education", "Foreign aid"],
+        answerIndex: 1,
+        explain: "Social Security alone accounts for roughly 21% of the federal budget.",
+      },
+    ],
+  },
+  {
+    id: "g6",
+    title: "Branches of Government",
+    description: "Legislative, Executive, Judicial — and how they check each other.",
+    readMinutes: 5,
+    emoji: "🏛",
+    sections: [
+      {
+        heading: "Legislative",
+        body: "Congress (House + Senate) makes laws, controls spending, and can declare war.",
+      },
+      {
+        heading: "Executive",
+        body:
+          "The President (and federal agencies) enforces laws, commands the military, and conducts foreign policy.",
+      },
+      {
+        heading: "Judicial",
+        body:
+          "The Supreme Court and federal courts interpret laws and decide whether they're constitutional.",
+      },
+      {
+        heading: "Checks and balances",
+        body:
+          "Each branch limits the others — Congress writes laws but the President can veto; courts can strike laws down; Congress confirms judges and can impeach.",
+      },
+    ],
+    quiz: [
+      {
+        q: "Which branch interprets laws?",
+        options: ["Legislative", "Executive", "Judicial", "Administrative"],
+        answerIndex: 2,
+        explain: "Federal courts, led by the Supreme Court, interpret what laws mean.",
+      },
+    ],
+  },
+];
+
+/* ---------------- HELPERS ---------------- */
+export const getRep = (id: string) => representatives.find((r) => r.id === id);
+export const getBill = (id: string) => bills.find((b) => b.id === id);
+export const getVotesForRep = (repId: string) =>
+  votes
+    .filter((v) => v.repId === repId)
+    .map((v) => ({ ...v, bill: getBill(v.billId)! }))
+    .filter((v) => v.bill)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+export const partyName = (p: Party) =>
+  p === "D" ? "Democrat" : p === "R" ? "Republican" : "Independent";
+
+export const partyColorClass = (p: Party) =>
+  p === "D" ? "text-civic-democrat" : p === "R" ? "text-civic-republican" : "text-civic-independent";
+
+export const partyBgClass = (p: Party) =>
+  p === "D"
+    ? "bg-civic-democrat/10 text-civic-democrat border-civic-democrat/20"
+    : p === "R"
+    ? "bg-civic-republican/10 text-civic-republican border-civic-republican/20"
+    : "bg-civic-independent/10 text-civic-independent border-civic-independent/20";
