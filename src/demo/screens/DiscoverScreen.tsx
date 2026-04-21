@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Search, MapPin, ChevronRight } from "lucide-react";
-import { useDemo } from "./DemoContext";
+import { useDemo } from "../DemoContext";
 import { partyBgClass, partyName, representatives } from "@/data/civiq";
 
 export const DiscoverScreen = () => {
