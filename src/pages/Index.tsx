@@ -283,12 +283,12 @@ const Index = () => {
               The solution
             </p>
             <h2 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl text-balance">
-              One app. Every tool a civic-minded citizen needs.
+              A social feed where credibility is earned, not assumed.
             </h2>
             <p className="mt-4 text-lg text-background/70">
-              CivIQ is the Duolingo for civic engagement — making political
-              literacy accessible, personalized, and habit-forming for every
-              American voter.
+              CivIQ Feed flips the social-media script: knowledge boosts your reach,
+              your political outlook is transparent, and every claim can be tied to a real
+              vote in Congress.
             </p>
           </div>
 
@@ -316,15 +316,15 @@ const Index = () => {
             How it works
           </p>
           <h2 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl text-balance">
-            From zero to civically engaged in 3 steps
+            From silent scroller to credible voice in 3 steps
           </h2>
         </div>
 
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {[
-            { n: "01", t: "Search your rep", b: "Type your zip or rep's name. CivIQ pulls their full profile, party, committees, and bipartisan score." },
-            { n: "02", t: "Track their votes", b: "See every recent vote with a plain-English summary. Yea/Nay badges. Pass/Fail results. Filter by category." },
-            { n: "03", t: "Build civic knowledge", b: "Read 6+ guides. Take quizzes. Earn your CivIQ badge. Then go take action." },
+            { n: "01", t: "Set your outlook", b: "Pick stances on 8 issues, take a 10-question values quiz, and choose identity tags. Your profile badge shows it on every post." },
+            { n: "02", t: "Earn your Civic Index", b: "Pass civic-knowledge quizzes — Bill of Rights, Electoral College, how Congress works — to climb tiers from Newcomer to CivIQ Elite." },
+            { n: "03", t: "Post with receipts", b: "Drop a 280-character take and pin a real congressional vote. Higher Civic Index + vote context = higher in everyone's feed." },
           ].map((step) => (
             <div key={step.n} className="rounded-2xl border border-border bg-card p-6">
               <p className="font-display text-5xl font-bold text-accent">{step.n}</p>
@@ -336,10 +336,10 @@ const Index = () => {
 
         <div className="mt-10 flex justify-center">
           <Link
-            to="/demo"
-            className="inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm font-semibold text-background shadow-elevated transition hover:translate-y-[-1px]"
+            to="/feed"
+            className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-glow transition hover:translate-y-[-1px]"
           >
-            Open the live demo <ArrowRight className="h-4 w-4" />
+            Open CivIQ Feed <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </section>
