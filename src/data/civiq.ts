@@ -164,8 +164,7 @@ export const representatives: Representative[] = [
     chamber: "House",
     state: "GA",
     district: "5",
-    photo:
-      "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&h=400&fit=crop&crop=faces",
+    photo: "f6221ecc-49f3-4583-a46c-b0f30e24bfe9.jpg",
     bio: "Representative for Georgia's 5th Congressional District, including most of Atlanta. Chair of the Georgia Democratic Party.",
     termEnd: "Jan 2027",
     bipartisanScore: 38,
@@ -186,8 +185,7 @@ export const representatives: Representative[] = [
     party: "D",
     chamber: "Senate",
     state: "GA",
-    photo:
-      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=400&fit=crop&crop=faces",
+    photo: "caf98e7f-7dda-4102-b0ac-d5e3b3e74f5c.jpg",
     bio: "Senior pastor of Ebenezer Baptist Church and U.S. Senator for Georgia.",
     termEnd: "Jan 2029",
     bipartisanScore: 52,
@@ -207,8 +205,7 @@ export const representatives: Representative[] = [
     party: "D",
     chamber: "Senate",
     state: "GA",
-    photo:
-      "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=400&h=400&fit=crop&crop=faces",
+    photo: "be879602-26e6-4d9b-9fdb-ebc943b93325.jpg",
     bio: "Junior Senator from Georgia, focused on government accountability and infrastructure.",
     termEnd: "Jan 2027",
     bipartisanScore: 64,
@@ -229,8 +226,7 @@ export const representatives: Representative[] = [
     chamber: "House",
     state: "GA",
     district: "14",
-    photo:
-      "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&h=400&fit=crop&crop=faces",
+    photo: "c52ee133-0a18-459f-99a1-1f1521bf1b6c.jpg",
     bio: "Representative for Georgia's 14th Congressional District in northwest Georgia.",
     termEnd: "Jan 2027",
     bipartisanScore: 12,
@@ -251,8 +247,7 @@ export const representatives: Representative[] = [
     chamber: "House",
     state: "FL",
     district: "27",
-    photo:
-      "https://images.unsplash.com/photo-1551836022-deb4988cc6c0?w=400&h=400&fit=crop&crop=faces",
+    photo: "22a67237-2663-4414-8d59-f135662cfa7d.jpg",
     bio: "Representative for Florida's 27th District, covering parts of Miami-Dade County.",
     termEnd: "Jan 2027",
     bipartisanScore: 71,
