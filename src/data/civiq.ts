@@ -1,6 +1,13 @@
 // CivIQ demo data — curated, realistic, nonpartisan.
 // Note: representatives, votes, bills, and news are illustrative for the demo experience.
 
+import repNikemaWilliams from "@/assets/reps/716dbacf-54ad-455c-9929-174cb1806917.jpg";
+import repWarnock from "@/assets/reps/9f86b32c-b047-4e31-8243-eb5db3d194f6.jpg";
+import repOssoff from "@/assets/reps/13d71d9d-4911-4fbd-8f9e-59871e9f258d.jpg";
+import repGreene from "@/assets/reps/7f5a5d00-f4c1-446a-a4e4-7183b48e432b.jpg";
+import repSalazar from "@/assets/reps/e7df497e-ffaa-49ce-946a-ba66ebe5a72c.jpg";
+import repSanders from "@/assets/reps/a412c103-82ec-4f18-850c-d66ef477bcdf.jpg";
+
 export type Party = "D" | "R" | "I";
 export type Chamber = "House" | "Senate";
 
@@ -164,7 +171,7 @@ export const representatives: Representative[] = [
     chamber: "House",
     state: "GA",
     district: "5",
-    photo: "716dbacf-54ad-455c-9929-174cb1806917.jpg",
+    photo: repNikemaWilliams,
     bio: "Representative for Georgia's 5th Congressional District, including most of Atlanta. Chair of the Georgia Democratic Party.",
     termEnd: "Jan 2027",
     bipartisanScore: 38,
@@ -185,7 +192,7 @@ export const representatives: Representative[] = [
     party: "D",
     chamber: "Senate",
     state: "GA",
-    photo: "9f86b32c-b047-4e31-8243-eb5db3d194f6.jpg",
+    photo: repWarnock,
     bio: "Senior pastor of Ebenezer Baptist Church and U.S. Senator for Georgia.",
     termEnd: "Jan 2029",
     bipartisanScore: 52,
@@ -205,7 +212,7 @@ export const representatives: Representative[] = [
     party: "D",
     chamber: "Senate",
     state: "GA",
-    photo: "13d71d9d-4911-4fbd-8f9e-59871e9f258d.jpg",
+    photo: repOssoff,
     bio: "Junior Senator from Georgia, focused on government accountability and infrastructure.",
     termEnd: "Jan 2027",
     bipartisanScore: 64,
@@ -226,7 +233,7 @@ export const representatives: Representative[] = [
     chamber: "House",
     state: "GA",
     district: "14",
-    photo: "7f5a5d00-f4c1-446a-a4e4-7183b48e432b.jpg",
+    photo: repGreene,
     bio: "Representative for Georgia's 14th Congressional District in northwest Georgia.",
     termEnd: "Jan 2027",
     bipartisanScore: 12,
@@ -247,7 +254,7 @@ export const representatives: Representative[] = [
     chamber: "House",
     state: "FL",
     district: "27",
-    photo: "e7df497e-ffaa-49ce-946a-ba66ebe5a72c.jpg",
+    photo: repSalazar,
     bio: "Representative for Florida's 27th District, covering parts of Miami-Dade County.",
     termEnd: "Jan 2027",
     bipartisanScore: 71,
@@ -267,7 +274,7 @@ export const representatives: Representative[] = [
     party: "I",
     chamber: "Senate",
     state: "VT",
-    photo: "a412c103-82ec-4f18-850c-d66ef477bcdf.jpg",
+    photo: repSanders,
     bio: "Independent Senator from Vermont, longest-serving independent in U.S. congressional history.",
     termEnd: "Jan 2031",
     bipartisanScore: 28,
