@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, Phone, Globe, Mail, Twitter, Check } from "lucide-react";
+import { ArrowLeft, Bell, Phone, Globe, Mail, Twitter, Check, Instagram, Facebook, Youtube, Building2, MapPin } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import {
   getRep,
@@ -197,9 +197,14 @@ export const TrackScreen = () => {
   );
 };
 
-const ContactBtn = ({ icon: Icon, label }: { icon: typeof Phone; label: string }) => (
-  <button className="flex flex-col items-center gap-1 rounded-xl bg-muted/50 py-2.5 text-foreground transition hover:bg-accent hover:text-accent-foreground">
+const ContactBtn = ({ icon: Icon, label, href }: { icon: typeof Phone; label: string; href?: string }) => (
+  <a
+    href={href ?? "#"}
+    target={href ? "_blank" : undefined}
+    rel={href ? "noopener noreferrer" : undefined}
+    className="flex flex-col items-center gap-1 rounded-xl bg-muted/50 py-2.5 text-foreground transition hover:bg-accent hover:text-accent-foreground"
+  >
     <Icon className="h-4 w-4" />
     <span className="text-[10px] font-medium">{label}</span>
-  </button>
+  </a>
 );
