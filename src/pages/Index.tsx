@@ -2,58 +2,59 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
-  Bell,
+  Award,
   CheckCircle2,
-  GraduationCap,
-  Newspaper,
-  Phone,
+  MessageCircle,
   Quote,
+  Scale,
+  ShieldCheck,
   Sparkles,
   TrendingUp,
+  Users,
   Vote,
   X as XIcon,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { PhoneFrame } from "@/components/PhoneFrame";
-import { DemoApp } from "@/demo/DemoApp";
+import { FeedApp } from "@/feed/FeedApp";
 import heroPhoto from "@/assets/hero-citizen.jpg";
 
 const features = [
   {
+    icon: MessageCircle,
+    title: "Civic-first social feed",
+    body:
+      "A Twitter-style feed where every post can attach a real congressional vote — debate ideas with receipts, not vibes.",
+  },
+  {
+    icon: Award,
+    title: "Civic Index credibility score",
+    body:
+      "Earn points by passing civic-knowledge quizzes. Higher tier = higher in the feed. Newcomers start at the bottom.",
+  },
+  {
+    icon: Scale,
+    title: "Political outlook badges",
+    body:
+      "Set your stances on 8 issues + a values quiz. Every post shows where the author is coming from — no more guessing.",
+  },
+  {
+    icon: Users,
+    title: "Disagree constructively",
+    body:
+      "Agree, Disagree, Reply, or flag for missing context. Replies surface different viewpoints, not echo chambers.",
+  },
+  {
     icon: Vote,
-    title: "Real-time vote tracking",
+    title: "Vote-context attachments",
     body:
-      "Every vote from all 535 members of Congress, with plain-English summaries you can actually understand.",
+      "Pin a real bill to your post — CHIPS Act, IRA, Student Loan Relief — with how your rep voted and the final result.",
   },
   {
-    icon: Newspaper,
-    title: "Nonpartisan news feed",
+    icon: ShieldCheck,
+    title: "Built-in guardrails",
     body:
-      "Curated headlines from Reuters, AP, NPR, and PBS — filterable by topic, with zero spin.",
-  },
-  {
-    icon: GraduationCap,
-    title: "Civic education + quizzes",
-    body:
-      "Six interactive guides — from the Bill of Rights to the federal budget — with built-in quizzes.",
-  },
-  {
-    icon: Phone,
-    title: "One-tap rep contact",
-    body:
-      "Phone, email, website, and social for every member. Reach your reps in seconds, not Google searches.",
-  },
-  {
-    icon: Bell,
-    title: "Personal vote alerts",
-    body:
-      "Push notifications when your tracked reps vote on the issues you care about most.",
-  },
-  {
-    icon: TrendingUp,
-    title: "Bipartisan score & analytics",
-    body:
-      "See how often your rep crosses the aisle, who funds them, and how they actually compare to peers.",
+      "Posts flagged 3+ times get a warning label. Knowledge gates, not deletion — a healthier civic conversation.",
   },
 ];
 
@@ -140,39 +141,33 @@ const Index = () => {
             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
           >
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 px-3 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
-              <Sparkles className="h-3 w-3 text-accent" /> NVC 2026 · Clark Atlanta University
+              <Sparkles className="h-3 w-3 text-accent" /> Introducing CivIQ Feed · Social, with sources.
             </span>
             <h1 className="mt-5 font-display text-5xl font-bold leading-[1.05] tracking-tight text-balance md:text-6xl lg:text-7xl">
-              Track your reps.
+              The civic
               <br />
-              <span className="text-secondary">Stay informed.</span>
+              <span className="text-secondary">social network</span>
               <br />
-              Take action.
+              built on receipts.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-muted-foreground text-balance">
-              CivIQ is the first mobile app combining real-time vote tracking,
-              nonpartisan news, and interactive civic education — built for the
-              52 million Gen Z voters who deserve better tools.
+              CivIQ Feed is a Twitter-style community where every post can attach a real
+              congressional vote, every user earns a Civic Index score from civic-knowledge
+              quizzes, and political outlook is on the table — not hidden.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                to="/demo"
-                className="inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm font-semibold text-background shadow-elevated transition hover:translate-y-[-1px]"
-              >
-                Try the live demo <ArrowRight className="h-4 w-4" />
-              </Link>
               <Link
                 to="/feed"
                 className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-glow transition hover:translate-y-[-1px]"
               >
-                Open CivIQ Feed <Sparkles className="h-4 w-4" />
+                Open CivIQ Feed <ArrowRight className="h-4 w-4" />
               </Link>
-              <a
-                href="#features"
+              <Link
+                to="/demo"
                 className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-6 py-3 text-sm font-semibold backdrop-blur transition hover:border-foreground"
               >
-                See how it works
-              </a>
+                Try the full app demo
+              </Link>
             </div>
 
             {/* Quick stats strip */}
@@ -190,7 +185,7 @@ const Index = () => {
             </dl>
           </motion.div>
 
-          {/* Phone preview */}
+          {/* Phone preview — CivIQ Feed live */}
           <motion.div
             initial={{ opacity: 0, scale: 0.95, rotate: -4 }}
             animate={{ opacity: 1, scale: 1, rotate: -2 }}
@@ -201,7 +196,7 @@ const Index = () => {
             <div className="absolute -bottom-10 -left-6 h-72 w-72 rounded-full bg-secondary/20 blur-3xl" />
             <div className="relative animate-float">
               <PhoneFrame className="h-[640px] w-[300px] sm:h-[680px] sm:w-[320px]">
-                <DemoApp />
+                <FeedApp />
               </PhoneFrame>
             </div>
           </motion.div>
@@ -288,12 +283,12 @@ const Index = () => {
               The solution
             </p>
             <h2 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl text-balance">
-              One app. Every tool a civic-minded citizen needs.
+              A social feed where credibility is earned, not assumed.
             </h2>
             <p className="mt-4 text-lg text-background/70">
-              CivIQ is the Duolingo for civic engagement — making political
-              literacy accessible, personalized, and habit-forming for every
-              American voter.
+              CivIQ Feed flips the social-media script: knowledge boosts your reach,
+              your political outlook is transparent, and every claim can be tied to a real
+              vote in Congress.
             </p>
           </div>
 
@@ -321,15 +316,15 @@ const Index = () => {
             How it works
           </p>
           <h2 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl text-balance">
-            From zero to civically engaged in 3 steps
+            From silent scroller to credible voice in 3 steps
           </h2>
         </div>
 
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {[
-            { n: "01", t: "Search your rep", b: "Type your zip or rep's name. CivIQ pulls their full profile, party, committees, and bipartisan score." },
-            { n: "02", t: "Track their votes", b: "See every recent vote with a plain-English summary. Yea/Nay badges. Pass/Fail results. Filter by category." },
-            { n: "03", t: "Build civic knowledge", b: "Read 6+ guides. Take quizzes. Earn your CivIQ badge. Then go take action." },
+            { n: "01", t: "Set your outlook", b: "Pick stances on 8 issues, take a 10-question values quiz, and choose identity tags. Your profile badge shows it on every post." },
+            { n: "02", t: "Earn your Civic Index", b: "Pass civic-knowledge quizzes — Bill of Rights, Electoral College, how Congress works — to climb tiers from Newcomer to CivIQ Elite." },
+            { n: "03", t: "Post with receipts", b: "Drop a 280-character take and pin a real congressional vote. Higher Civic Index + vote context = higher in everyone's feed." },
           ].map((step) => (
             <div key={step.n} className="rounded-2xl border border-border bg-card p-6">
               <p className="font-display text-5xl font-bold text-accent">{step.n}</p>
@@ -341,10 +336,10 @@ const Index = () => {
 
         <div className="mt-10 flex justify-center">
           <Link
-            to="/demo"
-            className="inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm font-semibold text-background shadow-elevated transition hover:translate-y-[-1px]"
+            to="/feed"
+            className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-glow transition hover:translate-y-[-1px]"
           >
-            Open the live demo <ArrowRight className="h-4 w-4" />
+            Open CivIQ Feed <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </section>
