@@ -141,39 +141,33 @@ const Index = () => {
             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
           >
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 px-3 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
-              <Sparkles className="h-3 w-3 text-accent" /> NVC 2026 · Clark Atlanta University
+              <Sparkles className="h-3 w-3 text-accent" /> Introducing CivIQ Feed · Social, with sources.
             </span>
             <h1 className="mt-5 font-display text-5xl font-bold leading-[1.05] tracking-tight text-balance md:text-6xl lg:text-7xl">
-              Track your reps.
+              The civic
               <br />
-              <span className="text-secondary">Stay informed.</span>
+              <span className="text-secondary">social network</span>
               <br />
-              Take action.
+              built on receipts.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-muted-foreground text-balance">
-              CivIQ is the first mobile app combining real-time vote tracking,
-              nonpartisan news, and interactive civic education — built for the
-              52 million Gen Z voters who deserve better tools.
+              CivIQ Feed is a Twitter-style community where every post can attach a real
+              congressional vote, every user earns a Civic Index score from civic-knowledge
+              quizzes, and political outlook is on the table — not hidden.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                to="/demo"
-                className="inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm font-semibold text-background shadow-elevated transition hover:translate-y-[-1px]"
-              >
-                Try the live demo <ArrowRight className="h-4 w-4" />
-              </Link>
               <Link
                 to="/feed"
                 className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-glow transition hover:translate-y-[-1px]"
               >
-                Open CivIQ Feed <Sparkles className="h-4 w-4" />
+                Open CivIQ Feed <ArrowRight className="h-4 w-4" />
               </Link>
-              <a
-                href="#features"
+              <Link
+                to="/demo"
                 className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-6 py-3 text-sm font-semibold backdrop-blur transition hover:border-foreground"
               >
-                See how it works
-              </a>
+                Try the full app demo
+              </Link>
             </div>
 
             {/* Quick stats strip */}
@@ -191,7 +185,7 @@ const Index = () => {
             </dl>
           </motion.div>
 
-          {/* Phone preview */}
+          {/* Phone preview — CivIQ Feed live */}
           <motion.div
             initial={{ opacity: 0, scale: 0.95, rotate: -4 }}
             animate={{ opacity: 1, scale: 1, rotate: -2 }}
@@ -202,7 +196,7 @@ const Index = () => {
             <div className="absolute -bottom-10 -left-6 h-72 w-72 rounded-full bg-secondary/20 blur-3xl" />
             <div className="relative animate-float">
               <PhoneFrame className="h-[640px] w-[300px] sm:h-[680px] sm:w-[320px]">
-                <DemoApp />
+                <FeedApp />
               </PhoneFrame>
             </div>
           </motion.div>
