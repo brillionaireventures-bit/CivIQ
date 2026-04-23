@@ -63,24 +63,31 @@ export const NewsScreen = () => {
       {/* List */}
       <ul className="flex-1 space-y-2 overflow-y-auto px-3 pb-24">
         {filtered.map((n) => (
-          <li
-            key={n.id}
-            className="rounded-xl border border-border/60 bg-card p-3"
-          >
-            <div className="mb-1.5 flex items-center gap-2">
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${sourceColor[n.source]}`}
-              >
-                {n.source}
-              </span>
-              <span className="text-[10px] text-muted-foreground">
-                {n.category} · {n.readMinutes} min · {fmtDate(n.publishedAt)}
-              </span>
-            </div>
-            <h3 className="text-sm font-semibold leading-snug">{n.headline}</h3>
-            <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
-              {n.summary}
-            </p>
+          <li key={n.id}>
+            <a
+              href={n.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block rounded-xl border border-border/60 bg-card p-3 transition hover:border-border hover:bg-card/80"
+            >
+              <div className="mb-1.5 flex items-center gap-2">
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${sourceColor[n.source]}`}
+                >
+                  {n.source}
+                </span>
+                <span className="text-[10px] text-muted-foreground">
+                  {n.category} · {n.readMinutes} min · {fmtDate(n.publishedAt)}
+                </span>
+              </div>
+              <h3 className="text-sm font-semibold leading-snug">{n.headline}</h3>
+              <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
+                {n.summary}
+              </p>
+              <p className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-primary">
+                Read on {n.source} →
+              </p>
+            </a>
           </li>
         ))}
       </ul>

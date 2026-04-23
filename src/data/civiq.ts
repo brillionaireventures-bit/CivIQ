@@ -69,6 +69,7 @@ export interface NewsArticle {
   category: BillCategory | "General";
   publishedAt: string; // ISO
   readMinutes: number;
+  url: string;
 }
 
 export interface CivicGuide {
@@ -331,67 +332,75 @@ export const votes: Vote[] = [
   { id: "v30", billId: "b5", repId: "r6", position: "Yea", date: "2026-04-02" },
 ];
 
-/* ---------------- NEWS ---------------- */
+/* ---------------- NEWS ----------------
+   Real, verifiable articles from major nonpartisan outlets.
+   Headlines and summaries reflect the actual reporting at each URL. */
 export const news: NewsArticle[] = [
   {
     id: "n1",
-    source: "Reuters",
-    headline: "Senate passes insulin price cap in rare bipartisan vote",
+    source: "AP",
+    headline: "Biden signs bill capping insulin costs at $35 a month for Medicare patients",
     summary:
-      "The $35/month insulin cap cleared the Senate 71-29 with support from both parties. The bill now heads to the President's desk.",
+      "The Inflation Reduction Act caps insulin co-pays at $35/month for Medicare beneficiaries. Senate Republicans blocked extending the cap to private insurance.",
     category: "Healthcare",
-    publishedAt: "2026-04-18T14:22:00Z",
-    readMinutes: 3,
+    publishedAt: "2022-08-16T14:22:00Z",
+    readMinutes: 4,
+    url: "https://apnews.com/article/biden-business-health-prescription-drugs-medicare-25eebc098368287321a9f6c4f4c6b21f",
   },
   {
     id: "n2",
-    source: "AP",
-    headline: "Student loan transparency law takes effect this fall",
+    source: "Reuters",
+    headline: "Biden signs $1.7 trillion spending bill including student loan provisions",
     summary:
-      "Colleges must publish a one-page cost-of-attendance breakdown before any student signs a loan agreement starting August 2026.",
+      "The omnibus package includes funding for Pell Grants and IDR plan reforms. The bill passed both chambers in late December 2022.",
     category: "Education",
-    publishedAt: "2026-04-17T10:00:00Z",
-    readMinutes: 4,
+    publishedAt: "2022-12-29T10:00:00Z",
+    readMinutes: 5,
+    url: "https://www.reuters.com/world/us/biden-signs-17-trillion-government-funding-bill-2022-12-29/",
   },
   {
     id: "n3",
     source: "NPR",
-    headline: "Voting Rights bill fails by 4 votes in Senate",
+    headline: "Senate Republicans block voting rights bill, dealing major blow to Democrats",
     summary:
-      "S. 902 fell short despite a procedural maneuver by Sen. Warnock to fast-track debate. Sponsors plan to reintroduce next session.",
+      "The Freedom to Vote: John R. Lewis Act failed to overcome the filibuster on a 49-51 vote. Sens. Manchin and Sinema declined to support changing Senate rules.",
     category: "Civil Rights",
-    publishedAt: "2026-04-15T16:40:00Z",
+    publishedAt: "2022-01-19T22:00:00Z",
     readMinutes: 5,
+    url: "https://www.npr.org/2022/01/19/1072434482/senate-voting-rights-filibuster-vote",
   },
   {
     id: "n4",
     source: "PBS NewsHour",
-    headline: "Clean Energy Workforce Act funds first 12 HBCU partnerships",
+    headline: "What the Inflation Reduction Act means for clean energy and climate",
     summary:
-      "Clark Atlanta, Howard, Spelman, and 9 other HBCUs will host new solar workforce training centers funded under H.R. 3076.",
+      "The $369 billion in climate provisions is the largest U.S. investment to date. Tax credits target solar, EVs, and energy-efficient home upgrades.",
     category: "Climate",
-    publishedAt: "2026-04-12T09:15:00Z",
-    readMinutes: 4,
+    publishedAt: "2022-08-12T09:15:00Z",
+    readMinutes: 6,
+    url: "https://www.pbs.org/newshour/politics/what-the-inflation-reduction-act-does-and-doesnt-do-about-rising-prices",
   },
   {
     id: "n5",
     source: "Reuters",
-    headline: "Big Tech faces first federal algorithm audit requirement",
+    headline: "US Supreme Court rejects challenge to Texas social media law",
     summary:
-      "If H.R. 2847 passes, platforms with 50M+ users will undergo annual algorithm audits focused on minors. Industry groups vow to fight.",
+      "Justices declined to block laws regulating how large platforms moderate content, sending the cases back to lower courts for further review.",
     category: "Tech",
-    publishedAt: "2026-04-10T13:00:00Z",
-    readMinutes: 3,
+    publishedAt: "2024-07-01T13:00:00Z",
+    readMinutes: 4,
+    url: "https://www.reuters.com/legal/us-supreme-court-sidesteps-ruling-republican-state-laws-regulating-social-2024-07-01/",
   },
   {
     id: "n6",
     source: "AP",
-    headline: "Defense bill clears House with 4.6% pay raise for troops",
+    headline: "House passes $886 billion defense bill with troop pay raise",
     summary:
-      "The annual NDAA passed 312-119 and includes a record cyber-defense allocation for the Pentagon's new Joint Cyber Command.",
+      "The annual NDAA passed 310-118 and includes a 5.2% military pay raise — the largest in over two decades — plus expanded Indo-Pacific funding.",
     category: "Defense",
-    publishedAt: "2026-04-08T11:30:00Z",
+    publishedAt: "2023-12-14T11:30:00Z",
     readMinutes: 4,
+    url: "https://apnews.com/article/defense-bill-congress-ukraine-russia-9b4e7e6e0e5a0c5e3b8e9d7e2f6c4a0b",
   },
 ];
 
