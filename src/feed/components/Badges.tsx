@@ -2,7 +2,7 @@
 // Colors stay literal here because the Feed app is a fully self-themed dark surface
 // distinct from the rest of the project's design system.
 import { Award, ShieldCheck, Sparkles } from "lucide-react";
-import { tierConfig, tierForScore, type User, type PoliticalOutlook } from "./data";
+import { tierConfig, tierForScore, type User, type PoliticalOutlook } from "../data";
 
 /* Brand palette (Feed-only) */
 export const NAVY = "#0A1628";

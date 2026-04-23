@@ -37,11 +37,11 @@ export const VoteContextCard = ({ ctx }: { ctx: NonNullable<Post["voteContext"]>
 export const PostCard = ({ post }: { post: Post }) => {
   const { toggleAgree, toggleDisagree, flagPost, addReply, agreedPostIds, disagreedPostIds, flaggedPostIds } = useFeed();
   const allUsers = useAllUsers();
+  const [showReplies, setShowReplies] = useState(false);
+  const [replyText, setReplyText] = useState("");
   const author = allUsers.find((u) => u.id === post.authorId);
   if (!author) return null;
 
-  const [showReplies, setShowReplies] = useState(false);
-  const [replyText, setReplyText] = useState("");
   const agreed = agreedPostIds.includes(post.id);
   const disagreed = disagreedPostIds.includes(post.id);
   const flagged = flaggedPostIds.includes(post.id);
