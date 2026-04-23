@@ -119,8 +119,8 @@ export const OnboardingScreen = () => {
   return (
     <div className="flex h-full w-full flex-col" style={{ background: NAVY, color: INK }}>
       {/* Header — also shows current Civic Index per spec */}
-      <header className="flex items-center justify-between px-4 py-3" style={{ borderBottom: `1px solid ${BLUE}20` }}>
-        <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: GOLD }}>CivIQ Feed · Onboarding</p>
+      <header className="px-4 py-3 flex-row flex items-center justify-between" style={{ borderBottom: `1px solid ${BLUE}20` }}>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-left" style={{ color: GOLD }}>CIVIQ FEED</p>
         <CivicIndexBadge score={me.civicIndex} size="sm" />
       </header>
 
