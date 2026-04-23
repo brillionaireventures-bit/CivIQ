@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, Phone, Globe, Mail, Twitter, Check } from "lucide-react";
+import { ArrowLeft, Bell, Phone, Globe, Mail, Twitter, Check, Instagram, Facebook, Youtube, Building2, MapPin } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import {
   getRep,
