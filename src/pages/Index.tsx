@@ -2,58 +2,57 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
-  Bell,
+  Award,
   CheckCircle2,
-  GraduationCap,
-  Newspaper,
-  Phone,
-  Quote,
+  MessageCircle,
+  Scale,
+  ShieldCheck,
   Sparkles,
   TrendingUp,
+  Users,
   Vote,
   X as XIcon,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { PhoneFrame } from "@/components/PhoneFrame";
-import { DemoApp } from "@/demo/DemoApp";
-import heroPhoto from "@/assets/hero-citizen.jpg";
+import { FeedApp } from "@/feed/FeedApp";
 
 const features = [
   {
+    icon: MessageCircle,
+    title: "Civic-first social feed",
+    body:
+      "A Twitter-style feed where every post can attach a real congressional vote — debate ideas with receipts, not vibes.",
+  },
+  {
+    icon: Award,
+    title: "Civic Index credibility score",
+    body:
+      "Earn points by passing civic-knowledge quizzes. Higher tier = higher in the feed. Newcomers start at the bottom.",
+  },
+  {
+    icon: Scale,
+    title: "Political outlook badges",
+    body:
+      "Set your stances on 8 issues + a values quiz. Every post shows where the author is coming from — no more guessing.",
+  },
+  {
+    icon: Users,
+    title: "Disagree constructively",
+    body:
+      "Agree, Disagree, Reply, or flag for missing context. Replies surface different viewpoints, not echo chambers.",
+  },
+  {
     icon: Vote,
-    title: "Real-time vote tracking",
+    title: "Vote-context attachments",
     body:
-      "Every vote from all 535 members of Congress, with plain-English summaries you can actually understand.",
+      "Pin a real bill to your post — CHIPS Act, IRA, Student Loan Relief — with how your rep voted and the final result.",
   },
   {
-    icon: Newspaper,
-    title: "Nonpartisan news feed",
+    icon: ShieldCheck,
+    title: "Built-in guardrails",
     body:
-      "Curated headlines from Reuters, AP, NPR, and PBS — filterable by topic, with zero spin.",
-  },
-  {
-    icon: GraduationCap,
-    title: "Civic education + quizzes",
-    body:
-      "Six interactive guides — from the Bill of Rights to the federal budget — with built-in quizzes.",
-  },
-  {
-    icon: Phone,
-    title: "One-tap rep contact",
-    body:
-      "Phone, email, website, and social for every member. Reach your reps in seconds, not Google searches.",
-  },
-  {
-    icon: Bell,
-    title: "Personal vote alerts",
-    body:
-      "Push notifications when your tracked reps vote on the issues you care about most.",
-  },
-  {
-    icon: TrendingUp,
-    title: "Bipartisan score & analytics",
-    body:
-      "See how often your rep crosses the aisle, who funds them, and how they actually compare to peers.",
+      "Posts flagged 3+ times get a warning label. Knowledge gates, not deletion — a healthier civic conversation.",
   },
 ];
 
