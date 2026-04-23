@@ -25,11 +25,19 @@ export interface Representative {
   committees: string[];
   topFunders: string[];
   contact: {
-    phone: string;
-    email: string;
+    /** Official Capitol Hill office (DC) phone number */
+    dcPhone: string;
+    /** Primary district/state office phone number */
+    districtPhone: string;
+    /** Constituent contact form on the official .gov site */
+    contactForm: string;
+    /** Official .gov website for the office */
     website: string;
+    /** Public-facing X / Twitter handle (official, not campaign) */
     twitter?: string;
     instagram?: string;
+    facebook?: string;
+    youtube?: string;
   };
   voteIds: string[];
 }
