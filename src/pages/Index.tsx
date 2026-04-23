@@ -161,6 +161,12 @@ const Index = () => {
               >
                 Try the live demo <ArrowRight className="h-4 w-4" />
               </Link>
+              <Link
+                to="/feed"
+                className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-glow transition hover:translate-y-[-1px]"
+              >
+                Open CivIQ Feed <Sparkles className="h-4 w-4" />
+              </Link>
               <a
                 href="#features"
                 className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-6 py-3 text-sm font-semibold backdrop-blur transition hover:border-foreground"
