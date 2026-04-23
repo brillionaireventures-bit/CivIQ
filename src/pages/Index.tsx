@@ -5,6 +5,7 @@ import {
   Award,
   CheckCircle2,
   MessageCircle,
+  Quote,
   Scale,
   ShieldCheck,
   Sparkles,
@@ -16,6 +17,7 @@ import {
 import { Logo } from "@/components/Logo";
 import { PhoneFrame } from "@/components/PhoneFrame";
 import { FeedApp } from "@/feed/FeedApp";
+import heroPhoto from "@/assets/hero-citizen.jpg";
 
 const features = [
   {
