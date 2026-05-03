@@ -1,0 +1,76 @@
+// Frontend config for the Congress API.
+// The api.data.gov key lives in the backend (Lovable Cloud secret: API_DATA_GOV_KEY)
+// and is used by the `congress-api` edge function. The browser never sees it.
+
+import { supabase } from "@/integrations/supabase/client";
+
+export const API_CONFIG = {
+  EDGE_FUNCTION: "congress-api",
+} as const;
+
+type Endpoint = "members" | "bills" | "sponsored-legislation";
+
+interface InvokeOptions {
+  memberId?: string;
+  limit?: number;
+}
+
+async function callCongress<T = unknown>(
+  endpoint: Endpoint,
+  opts: InvokeOptions = {},
+): Promise<T> {
+  const params = new URLSearchParams({ endpoint });
+  if (opts.memberId) params.set("memberId", opts.memberId);
+  if (opts.limit) params.set("limit", String(opts.limit));
+
+  const { data, error } = await supabase.functions.invoke(
+    `${API_CONFIG.EDGE_FUNCTION}?${params.toString()}`,
+    { method: "GET" },
+  );
+
+  if (error) throw error;
+  return data as T;
+}
+
+export interface CongressMember {
+  bioguideId: string;
+  name: string;
+  state: string;
+  district?: number;
+  partyName?: string;
+  terms?: unknown;
+  url?: string;
+}
+
+export async function fetchMembers(limit = 50): Promise<CongressMember[]> {
+  try {
+    const data = await callCongress<{ members?: CongressMember[] }>("members", { limit });
+    return data.members ?? [];
+  } catch (err) {
+    console.error("fetchMembers error:", err);
+    return [];
+  }
+}
+
+export async function fetchBills(limit = 20) {
+  try {
+    const data = await callCongress<{ bills?: unknown[] }>("bills", { limit });
+    return data.bills ?? [];
+  } catch (err) {
+    console.error("fetchBills error:", err);
+    return [];
+  }
+}
+
+export async function fetchSponsoredLegislation(memberId: string, limit = 20) {
+  try {
+    const data = await callCongress<{ sponsoredLegislation?: unknown[] }>(
+      "sponsored-legislation",
+      { memberId, limit },
+    );
+    return data.sponsoredLegislation ?? [];
+  } catch (err) {
+    console.error("fetchSponsoredLegislation error:", err);
+    return [];
+  }
+}
