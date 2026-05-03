@@ -8,6 +8,7 @@ import Demo from "./pages/Demo.tsx";
 import Feed from "./pages/Feed.tsx";
 import Politicians from "./pages/Politicians.tsx";
 import PoliticianDetail from "./pages/PoliticianDetail.tsx";
+import News from "./pages/News.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
