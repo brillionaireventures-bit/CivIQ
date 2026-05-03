@@ -38,7 +38,36 @@ export interface CongressMember {
   state: string;
   district?: number;
   partyName?: string;
-  terms?: unknown;
+  terms?: { item?: Array<{ chamber?: string; startYear?: number; endYear?: number }> };
+  url?: string;
+  depiction?: { imageUrl?: string; attribution?: string };
+}
+
+export interface CongressMemberDetail extends CongressMember {
+  directOrderName?: string;
+  invertedOrderName?: string;
+  honorificName?: string;
+  birthYear?: string;
+  officialWebsiteUrl?: string;
+  addressInformation?: {
+    officeAddress?: string;
+    city?: string;
+    district?: string;
+    zipCode?: string;
+    phoneNumber?: string;
+  };
+  partyHistory?: Array<{ partyName?: string; startYear?: number }>;
+  leadership?: Array<{ type?: string; congress?: number }>;
+}
+
+export interface SponsoredLegislationItem {
+  introducedDate?: string;
+  congress?: number;
+  number?: string;
+  type?: string;
+  title?: string;
+  policyArea?: { name?: string };
+  latestAction?: { actionDate?: string; text?: string };
   url?: string;
 }
 
