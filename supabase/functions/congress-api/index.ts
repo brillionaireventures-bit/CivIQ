@@ -7,6 +7,7 @@ const ALLOWED_ENDPOINTS = new Set([
   "members",
   "bills",
   "sponsored-legislation",
+  "member-detail",
 ]);
 
 Deno.serve(async (req) => {
