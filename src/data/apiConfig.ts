@@ -8,7 +8,7 @@ export const API_CONFIG = {
   EDGE_FUNCTION: "congress-api",
 } as const;
 
-type Endpoint = "members" | "bills" | "sponsored-legislation";
+type Endpoint = "members" | "bills" | "sponsored-legislation" | "member-detail";
 
 interface InvokeOptions {
   memberId?: string;
