@@ -91,9 +91,12 @@ export async function fetchBills(limit = 20) {
   }
 }
 
-export async function fetchSponsoredLegislation(memberId: string, limit = 20) {
+export async function fetchSponsoredLegislation(
+  memberId: string,
+  limit = 25,
+): Promise<SponsoredLegislationItem[]> {
   try {
-    const data = await callCongress<{ sponsoredLegislation?: unknown[] }>(
+    const data = await callCongress<{ sponsoredLegislation?: SponsoredLegislationItem[] }>(
       "sponsored-legislation",
       { memberId, limit },
     );
@@ -103,3 +106,45 @@ export async function fetchSponsoredLegislation(memberId: string, limit = 20) {
     return [];
   }
 }
+
+export async function fetchMemberDetail(
+  memberId: string,
+): Promise<CongressMemberDetail | null> {
+  try {
+    const data = await callCongress<{ member?: CongressMemberDetail }>("member-detail", {
+      memberId,
+    });
+    return data.member ?? null;
+  } catch (err) {
+    console.error("fetchMemberDetail error:", err);
+    return null;
+  }
+}
+
+// Helpers
+export function partyCode(partyName?: string): "D" | "R" | "I" {
+  const p = (partyName ?? "").toLowerCase();
+  if (p.startsWith("democrat")) return "D";
+  if (p.startsWith("republican")) return "R";
+  return "I";
+}
+
+export const PARTY_HEX: Record<"D" | "R" | "I", string> = {
+  D: "#1D6FE8",
+  R: "#E84040",
+  I: "#F0A500",
+};
+
+export function deriveChamber(member: Pick<CongressMember, "terms">): "Senate" | "House" {
+  const items = member.terms?.item ?? [];
+  const latest = items[items.length - 1];
+  const ch = (latest?.chamber ?? "").toLowerCase();
+  return ch.includes("senate") ? "Senate" : "House";
+}
+
+export function latestTermEndYear(member: Pick<CongressMember, "terms">): number | undefined {
+  const items = member.terms?.item ?? [];
+  const latest = items[items.length - 1];
+  return latest?.endYear;
+}
+
