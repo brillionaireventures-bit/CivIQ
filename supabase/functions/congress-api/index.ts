@@ -7,6 +7,7 @@ const ALLOWED_ENDPOINTS = new Set([
   "members",
   "bills",
   "sponsored-legislation",
+  "member-detail",
 ]);
 
 Deno.serve(async (req) => {
@@ -51,6 +52,15 @@ Deno.serve(async (req) => {
           );
         }
         path = `/member/${encodeURIComponent(memberId)}/sponsored-legislation?format=json&limit=${encodeURIComponent(limit)}`;
+        break;
+      case "member-detail":
+        if (!memberId) {
+          return new Response(
+            JSON.stringify({ error: "memberId is required for member-detail" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+        path = `/member/${encodeURIComponent(memberId)}?format=json`;
         break;
       default:
         path = `/member?limit=${encodeURIComponent(limit)}&format=json`;

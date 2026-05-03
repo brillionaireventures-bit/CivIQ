@@ -1,0 +1,334 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, Loader2, Phone, Globe, ExternalLink, Info } from "lucide-react";
+import {
+  fetchMemberDetail,
+  fetchSponsoredLegislation,
+  partyCode,
+  deriveChamber,
+  latestTermEndYear,
+  PARTY_HEX,
+  type CongressMemberDetail,
+  type SponsoredLegislationItem,
+} from "@/data/apiConfig";
+
+const partyLabel = { D: "Democrat", R: "Republican", I: "Independent" } as const;
+
+// Deterministic 40-85% pseudo score from bioguideId (clearly labeled sample data)
+function sampleBipartisanScore(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return 40 + (h % 46);
+}
+
+const SAMPLE_FUNDERS = [
+  "ActBlue / WinRed (aggregate)",
+  "Industry PAC contributions",
+  "In-state small-dollar donors",
+];
+
+type ResultStatus = "Became Law" | "Passed" | "Failed" | "In Progress";
+
+function classifyAction(text?: string): ResultStatus {
+  const t = (text ?? "").toLowerCase();
+  if (t.includes("became public law") || t.includes("became law") || t.includes("signed by president"))
+    return "Became Law";
+  if (t.includes("passed") || t.includes("agreed to")) return "Passed";
+  if (t.includes("failed") || t.includes("rejected") || t.includes("not agreed"))
+    return "Failed";
+  return "In Progress";
+}
+
+const statusStyle: Record<ResultStatus, string> = {
+  "Became Law": "bg-success/15 text-success border-success/30",
+  Passed: "bg-success/15 text-success border-success/30",
+  Failed: "bg-destructive/15 text-destructive border-destructive/30",
+  "In Progress": "bg-muted text-muted-foreground border-border",
+};
+
+export default function PoliticianDetail() {
+  const { bioguideId = "" } = useParams();
+  const [member, setMember] = useState<CongressMemberDetail | null>(null);
+  const [legislation, setLegislation] = useState<SponsoredLegislationItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    Promise.all([fetchMemberDetail(bioguideId), fetchSponsoredLegislation(bioguideId, 25)])
+      .then(([m, leg]) => {
+        if (cancelled) return;
+        if (!m) setError("Member not found.");
+        setMember(m);
+        setLegislation(leg);
+      })
+      .catch((e) => !cancelled && setError(String(e)))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [bioguideId]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…
+      </div>
+    );
+  }
+  if (error || !member) {
+    return (
+      <div className="mx-auto max-w-md p-6 text-center">
+        <p className="text-sm text-destructive">{error ?? "Unable to load."}</p>
+        <Link to="/politicians" className="mt-3 inline-block text-sm underline">
+          Back to list
+        </Link>
+      </div>
+    );
+  }
+
+  const p = partyCode(member.partyName);
+  const color = PARTY_HEX[p];
+  const chamber = deriveChamber(member);
+  const title = chamber === "Senate" ? "Senator" : "Representative";
+  const termEnd = latestTermEndYear(member);
+  const score = sampleBipartisanScore(bioguideId);
+  const photo = member.depiction?.imageUrl;
+  const phone = member.addressInformation?.phoneNumber;
+  const website = member.officialWebsiteUrl;
+  const bio =
+    `${member.directOrderName ?? member.name} is a ${partyLabel[p]} ${title} representing ${member.state}` +
+    (chamber === "House" && member.district ? `'s ${ordinal(member.district)} district` : "") +
+    `, currently serving in the U.S. ${chamber}.`;
+
+  // committees not always present on /member endpoint
+  const committees: string[] =
+    // @ts-expect-error - field varies in API
+    (member.committees?.item ?? []).map((c: any) => c?.name ?? c?.committee?.name).filter(Boolean);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border/60 bg-card/40 backdrop-blur">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-4">
+          <Link
+            to="/politicians"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" /> All members
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-4xl space-y-6 px-5 py-6">
+        {/* Header card */}
+        <section
+          className="overflow-hidden rounded-2xl border border-border/60 bg-card"
+          style={{ borderLeft: `6px solid ${color}` }}
+        >
+          <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+            {photo && (
+              <img
+                src={photo}
+                alt={member.name}
+                width={96}
+                height={96}
+                onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
+                className="h-24 w-24 rounded-full object-cover ring-2 ring-border"
+              />
+            )}
+            <div className="flex-1">
+              <h1 className="font-display text-2xl font-bold leading-tight">
+                {member.directOrderName ?? member.name}
+              </h1>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {title} · {member.state}
+                {member.district ? `-${member.district}` : ""}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span
+                  className="rounded-full px-2 py-0.5 text-[11px] font-bold text-white"
+                  style={{ backgroundColor: color }}
+                >
+                  {partyLabel[p]}
+                </span>
+                <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium">
+                  {chamber}
+                </span>
+                {termEnd && (
+                  <span className="text-[11px] text-muted-foreground">
+                    Term ends {termEnd}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Bio */}
+        <section>
+          <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            About
+          </h2>
+          <p className="text-sm leading-relaxed text-foreground/90">{bio}</p>
+        </section>
+
+        {/* Bipartisan score */}
+        <section className="rounded-xl border border-border/60 bg-card p-4">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Bipartisan voting score
+            </h2>
+            <span className="font-display text-lg font-bold">{score}%</span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${score}%`, backgroundColor: color }}
+            />
+          </div>
+          <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            <Info className="h-3 w-3" /> Sample data — Congress.gov does not publish this metric.
+          </p>
+        </section>
+
+        {/* Committees */}
+        <section>
+          <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Committee assignments
+          </h2>
+          {committees.length > 0 ? (
+            <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {committees.map((c) => (
+                <li
+                  key={c}
+                  className="rounded-lg border border-border/60 bg-card px-3 py-2 text-sm"
+                >
+                  {c}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Not available from the public Congress.gov member endpoint.
+            </p>
+          )}
+        </section>
+
+        {/* Funders */}
+        <section>
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Top 3 funding sources
+            </h2>
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Sample data
+            </span>
+          </div>
+          <ul className="space-y-1.5">
+            {SAMPLE_FUNDERS.map((f) => (
+              <li
+                key={f}
+                className="rounded-lg bg-muted/40 px-3 py-2 text-sm"
+              >
+                {f}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Recent legislation / votes */}
+        <section>
+          <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Recent sponsored legislation
+          </h2>
+          {legislation.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No recent sponsored bills.</p>
+          ) : (
+            <ul className="space-y-2">
+              {legislation.map((b, i) => {
+                const status = classifyAction(b.latestAction?.text);
+                const billId = `${b.type ?? ""}${b.number ?? ""}-${i}`;
+                return (
+                  <li
+                    key={billId}
+                    className="rounded-xl border border-border/60 bg-card p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          {(b.type ?? "").toUpperCase()} {b.number}
+                          {b.policyArea?.name ? ` · ${b.policyArea.name}` : ""}
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold leading-snug">
+                          {b.title ?? "Untitled bill"}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full border border-success/30 bg-success/15 px-2 py-0.5 text-[10px] font-bold text-success">
+                        Sponsored
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusStyle[status]}`}
+                      >
+                        {status}
+                      </span>
+                      {b.introducedDate && <span>Introduced {b.introducedDate}</span>}
+                      {b.latestAction?.actionDate && (
+                        <span>· Latest action {b.latestAction.actionDate}</span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            <Info className="h-3 w-3" /> Showing bills this member sponsored. Full roll-call yea/nay history coming soon.
+          </p>
+        </section>
+
+        {/* Contact */}
+        <section className="rounded-xl border border-border/60 bg-card p-4">
+          <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Contact
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {phone && (
+              <a
+                href={`tel:${phone.replace(/[^0-9+]/g, "")}`}
+                className="inline-flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+              >
+                <Phone className="h-4 w-4" /> {phone}
+              </a>
+            )}
+            {website && (
+              <a
+                href={website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+              >
+                <Globe className="h-4 w-4" /> Official website
+                <ExternalLink className="h-3 w-3 opacity-60" />
+              </a>
+            )}
+            {!phone && !website && (
+              <p className="text-sm text-muted-foreground">No contact info on file.</p>
+            )}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function ordinal(n: number | string): string {
+  const v = typeof n === "string" ? parseInt(n, 10) : n;
+  if (!Number.isFinite(v)) return String(n);
+  const s = ["th", "st", "nd", "rd"];
+  const m = v % 100;
+  return v + (s[(m - 20) % 10] || s[m] || s[0]);
+}
