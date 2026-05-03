@@ -6,6 +6,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Index from "./pages/Index.tsx";
 import Demo from "./pages/Demo.tsx";
 import Feed from "./pages/Feed.tsx";
+import Politicians from "./pages/Politicians.tsx";
+import PoliticianDetail from "./pages/PoliticianDetail.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
