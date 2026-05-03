@@ -25,6 +25,7 @@ const App = () => (
           <Route path="/feed" element={<Feed />} />
           <Route path="/politicians" element={<Politicians />} />
           <Route path="/politicians/:bioguideId" element={<PoliticianDetail />} />
+          <Route path="/news" element={<News />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
