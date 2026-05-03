@@ -67,17 +67,17 @@ export default function Politicians() {
       <div className="mx-auto max-w-6xl px-5 py-5">
         {/* Filters */}
         <div className="mb-5 flex flex-wrap items-center gap-3">
-          <FilterRow
+          <FilterRow<PartyFilter>
             label="Party"
-            options={["All", "D", "R", "I"] as const}
+            options={["All", "D", "R", "I"]}
             value={party}
             onChange={setParty}
             renderLabel={(v) => (v === "All" ? "All" : partyLabel[v])}
             colorFor={(v) => (v === "All" ? undefined : PARTY_HEX[v])}
           />
-          <FilterRow
+          <FilterRow<ChamberFilter>
             label="Chamber"
-            options={["All", "Senate", "House"] as const}
+            options={["All", "Senate", "House"]}
             value={chamber}
             onChange={setChamber}
             renderLabel={(v) => v}
