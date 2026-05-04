@@ -8,6 +8,7 @@ const ALLOWED_ENDPOINTS = new Set([
   "bills",
   "sponsored-legislation",
   "member-detail",
+  "bill-summaries",
 ]);
 
 Deno.serve(async (req) => {
@@ -28,6 +29,9 @@ Deno.serve(async (req) => {
     const endpoint = url.searchParams.get("endpoint") ?? "members";
     const memberId = url.searchParams.get("memberId");
     const limit = url.searchParams.get("limit") ?? "20";
+    const congress = url.searchParams.get("congress");
+    const billType = url.searchParams.get("billType");
+    const billNumber = url.searchParams.get("billNumber");
 
     if (!ALLOWED_ENDPOINTS.has(endpoint)) {
       return new Response(
@@ -61,6 +65,15 @@ Deno.serve(async (req) => {
           );
         }
         path = `/member/${encodeURIComponent(memberId)}?format=json`;
+        break;
+      case "bill-summaries":
+        if (!congress || !billType || !billNumber) {
+          return new Response(
+            JSON.stringify({ error: "congress, billType, billNumber required for bill-summaries" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+        path = `/bill/${encodeURIComponent(congress)}/${encodeURIComponent(billType.toLowerCase())}/${encodeURIComponent(billNumber)}/summaries?format=json`;
         break;
       default:
         path = `/member?limit=${encodeURIComponent(limit)}&format=json`;

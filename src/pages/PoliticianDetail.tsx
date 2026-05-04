@@ -4,13 +4,21 @@ import { ArrowLeft, Loader2, Phone, Globe, ExternalLink, Info } from "lucide-rea
 import {
   fetchMemberDetail,
   fetchSponsoredLegislation,
+  fetchBillSummary,
+  fetchDistrictDemographics,
+  fetchCandidateFinance,
+  searchFecCandidate,
   partyCode,
   deriveChamber,
   latestTermEndYear,
   PARTY_HEX,
   type CongressMemberDetail,
   type SponsoredLegislationItem,
+  type DistrictDemographics,
+  type CandidateFinance,
 } from "@/data/apiConfig";
+import { stateGeo, stateCode, mapboxStaticUrl } from "@/data/stateGeo";
+import { FallbackBanner } from "@/components/FallbackBanner";
 
 const partyLabel = { D: "Democrat", R: "Republican", I: "Independent" } as const;
 
@@ -50,6 +58,11 @@ export default function PoliticianDetail() {
   const { bioguideId = "" } = useParams();
   const [member, setMember] = useState<CongressMemberDetail | null>(null);
   const [legislation, setLegislation] = useState<SponsoredLegislationItem[]>([]);
+  const [summaries, setSummaries] = useState<Record<string, string | null>>({});
+  const [demographics, setDemographics] = useState<DistrictDemographics | null>(null);
+  const [demographicsFallback, setDemographicsFallback] = useState(false);
+  const [finance, setFinance] = useState<CandidateFinance | null>(null);
+  const [financeFallback, setFinanceFallback] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +83,64 @@ export default function PoliticianDetail() {
       cancelled = true;
     };
   }, [bioguideId]);
+
+  // Fetch bill summaries for each sponsored bill (parallel)
+  useEffect(() => {
+    let cancelled = false;
+    if (legislation.length === 0) return;
+    Promise.all(
+      legislation.map(async (b) => {
+        if (!b.congress || !b.type || !b.number) return [keyForBill(b), null] as const;
+        const text = await fetchBillSummary(b.congress, b.type, b.number);
+        return [keyForBill(b), text] as const;
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      setSummaries(Object.fromEntries(entries));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [legislation]);
+
+  // Fetch district demographics + campaign finance once member is loaded
+  useEffect(() => {
+    if (!member) return;
+    let cancelled = false;
+    const code = stateCode(member.state);
+    const geo = code ? stateGeo(code) : undefined;
+    const ch = deriveChamber(member);
+    if (geo) {
+      const dist = ch === "House" && member.district ? String(member.district).padStart(2, "0") : undefined;
+      fetchDistrictDemographics(geo.fips, dist).then((d) => {
+        if (cancelled) return;
+        if (d) setDemographics(d);
+        else setDemographicsFallback(true);
+      });
+    } else {
+      setDemographicsFallback(true);
+    }
+    // FEC: search by name+state+office, then totals
+    (async () => {
+      const office: "H" | "S" = ch === "Senate" ? "S" : "H";
+      const candidateId = await searchFecCandidate(
+        member.directOrderName ?? member.name,
+        code,
+        office,
+      );
+      if (!candidateId) {
+        if (!cancelled) setFinanceFallback(true);
+        return;
+      }
+      const f = await fetchCandidateFinance(candidateId);
+      if (cancelled) return;
+      if (f && (f.totalRaised || f.totalSpent)) setFinance(f);
+      else setFinanceFallback(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [member]);
 
   if (loading) {
     return (
@@ -107,6 +178,10 @@ export default function PoliticianDetail() {
   const committees: string[] =
     // @ts-expect-error - field varies in API
     (member.committees?.item ?? []).map((c: any) => c?.name ?? c?.committee?.name).filter(Boolean);
+
+  const geo = stateGeo(member.state);
+  const zoom = chamber === "Senate" ? 7 : 10;
+  const mapUrl = geo ? mapboxStaticUrl(geo.lng, geo.lat, zoom) : undefined;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -166,12 +241,61 @@ export default function PoliticianDetail() {
           </div>
         </section>
 
+        {/* District map */}
+        {mapUrl && (
+          <section className="overflow-hidden rounded-2xl border border-border/60 bg-card">
+            <img
+              src={mapUrl}
+              alt={`Map of ${member.state}${chamber === "House" && member.district ? ` district ${member.district}` : ""}`}
+              className="h-44 w-full object-cover"
+              onError={(e) => ((e.target as HTMLImageElement).parentElement!.style.display = "none")}
+            />
+          </section>
+        )}
+
         {/* Bio */}
         <section>
           <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             About
           </h2>
           <p className="text-sm leading-relaxed text-foreground/90">{bio}</p>
+        </section>
+
+        {/* About this district (Census ACS5 2023) */}
+        <section className="rounded-xl border border-border/60 bg-card p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              About this district
+            </h2>
+            {demographicsFallback && <FallbackBanner />}
+          </div>
+          {demographics ? (
+            <dl className="grid grid-cols-3 gap-3 text-center">
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Median income</dt>
+                <dd className="mt-1 font-display text-lg font-bold">
+                  {fmtUSD(demographics.medianHouseholdIncome)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Below poverty</dt>
+                <dd className="mt-1 font-display text-lg font-bold">
+                  {demographics.populationBelowPoverty?.toLocaleString() ?? "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Population</dt>
+                <dd className="mt-1 font-display text-lg font-bold">
+                  {demographics.totalPopulation?.toLocaleString() ?? "—"}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="text-sm text-muted-foreground">Loading district data…</p>
+          )}
+          <p className="mt-3 text-[10px] uppercase tracking-wider text-muted-foreground">
+            Source: U.S. Census Bureau ACS 2023
+          </p>
         </section>
 
         {/* Bipartisan score */}
@@ -216,26 +340,43 @@ export default function PoliticianDetail() {
           )}
         </section>
 
-        {/* Funders */}
-        <section>
+        {/* Campaign Finance */}
+        <section className="rounded-xl border border-border/60 bg-card p-4">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Top 3 funding sources
+              Campaign Finance
             </h2>
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Sample data
-            </span>
+            {financeFallback && <FallbackBanner message="Sample data — no FEC match" />}
           </div>
-          <ul className="space-y-1.5">
-            {SAMPLE_FUNDERS.map((f) => (
-              <li
-                key={f}
-                className="rounded-lg bg-muted/40 px-3 py-2 text-sm"
-              >
-                {f}
-              </li>
-            ))}
-          </ul>
+          {finance ? (
+            <dl className="grid grid-cols-3 gap-3 text-center">
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Total raised</dt>
+                <dd className="mt-1 font-display text-lg font-bold">{fmtUSD(finance.totalRaised)}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Total spent</dt>
+                <dd className="mt-1 font-display text-lg font-bold">{fmtUSD(finance.totalSpent)}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Top category</dt>
+                <dd className="mt-1 text-sm font-semibold leading-tight">
+                  {finance.topCategory ?? "—"}
+                </dd>
+              </div>
+            </dl>
+          ) : financeFallback ? (
+            <ul className="space-y-1.5">
+              {SAMPLE_FUNDERS.map((f) => (
+                <li key={f} className="rounded-lg bg-muted/40 px-3 py-2 text-sm">{f}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">Loading FEC data…</p>
+          )}
+          <p className="mt-3 text-[10px] uppercase tracking-wider text-muted-foreground">
+            Source: Federal Election Commission
+          </p>
         </section>
 
         {/* Recent legislation / votes */}
@@ -269,6 +410,11 @@ export default function PoliticianDetail() {
                         Sponsored
                       </span>
                     </div>
+                    {summaries[keyForBill(b)] && (
+                      <p className="mt-2 line-clamp-3 text-[12px] leading-snug text-muted-foreground">
+                        {summaries[keyForBill(b)]}
+                      </p>
+                    )}
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                       <span
                         className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusStyle[status]}`}
@@ -331,4 +477,15 @@ function ordinal(n: number | string): string {
   const s = ["th", "st", "nd", "rd"];
   const m = v % 100;
   return v + (s[(m - 20) % 10] || s[m] || s[0]);
+}
+
+function keyForBill(b: SponsoredLegislationItem): string {
+  return `${b.congress ?? ""}-${b.type ?? ""}-${b.number ?? ""}`;
+}
+
+function fmtUSD(n?: number): string {
+  if (!n || !Number.isFinite(n)) return "—";
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}k`;
+  return `$${n.toLocaleString()}`;
 }

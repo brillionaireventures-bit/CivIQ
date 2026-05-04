@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ExternalLink, RefreshCw } from "lucide-react";
-import { RSS_FEEDS, type RssBias } from "@/data/rssFeeds";
+import { RSS_FEEDS, type RssBias, type RssFeed } from "@/data/rssFeeds";
 import { fetchAllRssFeeds, type FeedResult, type RssItem } from "@/data/rssApi";
+import { fetchPoliticalNews } from "@/data/apiConfig";
 
 const BIAS_COLOR: Record<RssBias, string> = {
   Left: "hsl(213 78% 52%)",
@@ -11,6 +12,13 @@ const BIAS_COLOR: Record<RssBias, string> = {
   "Center-Right": "hsl(15 75% 55%)",
   Right: "hsl(0 70% 50%)",
   Official: "hsl(43 90% 50%)",
+};
+
+const NEWSAPI_FEED: RssFeed = {
+  name: "NewsAPI Top Politics",
+  url: "https://newsapi.org/v2/top-headlines",
+  bias: "Center",
+  icon: "🗞️",
 };
 
 const fmtDate = (iso: string) => {
@@ -22,7 +30,7 @@ const fmtDate = (iso: string) => {
   return `${Math.round(diff / 24)}d ago`;
 };
 
-type SourceFilter = "All" | (typeof RSS_FEEDS)[number]["name"];
+type SourceFilter = "All" | string;
 
 const News = () => {
   const [results, setResults] = useState<FeedResult[]>([]);
@@ -31,14 +39,29 @@ const News = () => {
 
   const load = async () => {
     setLoading(true);
-    const r = await fetchAllRssFeeds();
-    setResults(r);
+    const [rss, newsapi] = await Promise.all([
+      fetchAllRssFeeds(),
+      fetchPoliticalNews(),
+    ]);
+    const newsFeed: FeedResult = {
+      feed: NEWSAPI_FEED,
+      items: newsapi.map((a) => ({
+        title: a.title,
+        link: a.url,
+        description: a.description ?? "",
+        pubDate: a.publishedAt ?? "",
+      })),
+      error: newsapi.length === 0 ? "no articles" : undefined,
+    };
+    setResults([newsFeed, ...rss]);
     setLoading(false);
   };
 
   useEffect(() => {
     load();
   }, []);
+
+  const allFeeds = useMemo<RssFeed[]>(() => [NEWSAPI_FEED, ...RSS_FEEDS], []);
 
   const flat = useMemo(() => {
     const filtered = source === "All" ? results : results.filter((r) => r.feed.name === source);
@@ -49,7 +72,14 @@ const News = () => {
       const tb = new Date(b.item.pubDate).getTime() || 0;
       return tb - ta;
     });
-    return items;
+    // dedupe by normalized title
+    const seen = new Set<string>();
+    return items.filter(({ item }) => {
+      const key = (item.title ?? "").trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   }, [results, source]);
 
   return (
@@ -69,8 +99,8 @@ const News = () => {
         </div>
 
         <div className="container flex gap-1.5 overflow-x-auto pb-3">
-          {(["All", ...RSS_FEEDS.map((f) => f.name)] as SourceFilter[]).map((s) => {
-            const feed = RSS_FEEDS.find((f) => f.name === s);
+          {(["All", ...allFeeds.map((f) => f.name)] as SourceFilter[]).map((s) => {
+            const feed = allFeeds.find((f) => f.name === s);
             const active = source === s;
             return (
               <button
