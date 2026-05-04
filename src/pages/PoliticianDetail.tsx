@@ -241,12 +241,61 @@ export default function PoliticianDetail() {
           </div>
         </section>
 
+        {/* District map */}
+        {mapUrl && (
+          <section className="overflow-hidden rounded-2xl border border-border/60 bg-card">
+            <img
+              src={mapUrl}
+              alt={`Map of ${member.state}${chamber === "House" && member.district ? ` district ${member.district}` : ""}`}
+              className="h-44 w-full object-cover"
+              onError={(e) => ((e.target as HTMLImageElement).parentElement!.style.display = "none")}
+            />
+          </section>
+        )}
+
         {/* Bio */}
         <section>
           <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             About
           </h2>
           <p className="text-sm leading-relaxed text-foreground/90">{bio}</p>
+        </section>
+
+        {/* About this district (Census ACS5 2023) */}
+        <section className="rounded-xl border border-border/60 bg-card p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              About this district
+            </h2>
+            {demographicsFallback && <FallbackBanner />}
+          </div>
+          {demographics ? (
+            <dl className="grid grid-cols-3 gap-3 text-center">
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Median income</dt>
+                <dd className="mt-1 font-display text-lg font-bold">
+                  {fmtUSD(demographics.medianHouseholdIncome)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Below poverty</dt>
+                <dd className="mt-1 font-display text-lg font-bold">
+                  {demographics.populationBelowPoverty?.toLocaleString() ?? "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Population</dt>
+                <dd className="mt-1 font-display text-lg font-bold">
+                  {demographics.totalPopulation?.toLocaleString() ?? "—"}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="text-sm text-muted-foreground">Loading district data…</p>
+          )}
+          <p className="mt-3 text-[10px] uppercase tracking-wider text-muted-foreground">
+            Source: U.S. Census Bureau ACS 2023
+          </p>
         </section>
 
         {/* Bipartisan score */}
