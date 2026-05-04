@@ -58,6 +58,11 @@ export default function PoliticianDetail() {
   const { bioguideId = "" } = useParams();
   const [member, setMember] = useState<CongressMemberDetail | null>(null);
   const [legislation, setLegislation] = useState<SponsoredLegislationItem[]>([]);
+  const [summaries, setSummaries] = useState<Record<string, string | null>>({});
+  const [demographics, setDemographics] = useState<DistrictDemographics | null>(null);
+  const [demographicsFallback, setDemographicsFallback] = useState(false);
+  const [finance, setFinance] = useState<CandidateFinance | null>(null);
+  const [financeFallback, setFinanceFallback] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,6 +83,64 @@ export default function PoliticianDetail() {
       cancelled = true;
     };
   }, [bioguideId]);
+
+  // Fetch bill summaries for each sponsored bill (parallel)
+  useEffect(() => {
+    let cancelled = false;
+    if (legislation.length === 0) return;
+    Promise.all(
+      legislation.map(async (b) => {
+        if (!b.congress || !b.type || !b.number) return [keyForBill(b), null] as const;
+        const text = await fetchBillSummary(b.congress, b.type, b.number);
+        return [keyForBill(b), text] as const;
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      setSummaries(Object.fromEntries(entries));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [legislation]);
+
+  // Fetch district demographics + campaign finance once member is loaded
+  useEffect(() => {
+    if (!member) return;
+    let cancelled = false;
+    const code = stateCode(member.state);
+    const geo = code ? stateGeo(code) : undefined;
+    const ch = deriveChamber(member);
+    if (geo) {
+      const dist = ch === "House" && member.district ? String(member.district).padStart(2, "0") : undefined;
+      fetchDistrictDemographics(geo.fips, dist).then((d) => {
+        if (cancelled) return;
+        if (d) setDemographics(d);
+        else setDemographicsFallback(true);
+      });
+    } else {
+      setDemographicsFallback(true);
+    }
+    // FEC: search by name+state+office, then totals
+    (async () => {
+      const office: "H" | "S" = ch === "Senate" ? "S" : "H";
+      const candidateId = await searchFecCandidate(
+        member.directOrderName ?? member.name,
+        code,
+        office,
+      );
+      if (!candidateId) {
+        if (!cancelled) setFinanceFallback(true);
+        return;
+      }
+      const f = await fetchCandidateFinance(candidateId);
+      if (cancelled) return;
+      if (f && (f.totalRaised || f.totalSpent)) setFinance(f);
+      else setFinanceFallback(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [member]);
 
   if (loading) {
     return (
