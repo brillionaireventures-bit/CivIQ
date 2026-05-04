@@ -17,6 +17,7 @@ import {
 import { Logo } from "@/components/Logo";
 import { PhoneFrame } from "@/components/PhoneFrame";
 import { FeedApp } from "@/feed/FeedApp";
+import { FindMyReps } from "@/components/FindMyReps";
 import heroPhoto from "@/assets/hero-citizen.jpg";
 
 const features = [
