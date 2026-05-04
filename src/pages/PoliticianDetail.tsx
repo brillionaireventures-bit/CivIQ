@@ -403,3 +403,14 @@ function ordinal(n: number | string): string {
   const m = v % 100;
   return v + (s[(m - 20) % 10] || s[m] || s[0]);
 }
+
+function keyForBill(b: SponsoredLegislationItem): string {
+  return `${b.congress ?? ""}-${b.type ?? ""}-${b.number ?? ""}`;
+}
+
+function fmtUSD(n?: number): string {
+  if (!n || !Number.isFinite(n)) return "—";
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}k`;
+  return `$${n.toLocaleString()}`;
+}
