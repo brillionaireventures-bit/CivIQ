@@ -8,11 +8,19 @@ export const API_CONFIG = {
   EDGE_FUNCTION: "congress-api",
 } as const;
 
-type Endpoint = "members" | "bills" | "sponsored-legislation" | "member-detail";
+type Endpoint =
+  | "members"
+  | "bills"
+  | "sponsored-legislation"
+  | "member-detail"
+  | "bill-summaries";
 
 interface InvokeOptions {
   memberId?: string;
   limit?: number;
+  congress?: number | string;
+  billType?: string;
+  billNumber?: number | string;
 }
 
 async function callCongress<T = unknown>(
@@ -22,6 +30,9 @@ async function callCongress<T = unknown>(
   const params = new URLSearchParams({ endpoint });
   if (opts.memberId) params.set("memberId", opts.memberId);
   if (opts.limit) params.set("limit", String(opts.limit));
+  if (opts.congress) params.set("congress", String(opts.congress));
+  if (opts.billType) params.set("billType", String(opts.billType));
+  if (opts.billNumber) params.set("billNumber", String(opts.billNumber));
 
   const { data, error } = await supabase.functions.invoke(
     `${API_CONFIG.EDGE_FUNCTION}?${params.toString()}`,
