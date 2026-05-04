@@ -1,51 +1,97 @@
-## Goal
-Make politician cards on `/politicians` open a detail view at `/politicians/:bioguideId` showing the member's full profile plus their recent legislation fetched live from Congress.gov.
 
-## Approach
-- Reuse the existing secure `congress-api` edge function — it already whitelists `members` and `sponsored-legislation`. Add a new `member-detail` endpoint to fetch a single member by bioguideId (the list endpoint doesn't include bio/committees/contact data).
-- Detail page is a new route, not a nested phone-frame screen, matching the `/politicians` list page added previously.
+## Context check before we wire anything up
 
-## Backend changes
+A few things from your spec don't match this project — calling them out so you can decide before I build:
 
-### `supabase/functions/congress-api/index.ts`
-- Add `"member-detail"` to `ALLOWED_ENDPOINTS`.
-- Add case that requires `memberId` and proxies to `/member/{bioguideId}?format=json`. Returns the upstream `member` object which includes: `directOrderName`, `state`, `partyHistory`, `terms`, `addressInformation` (DC phone), `officialWebsiteUrl`, `depiction`, etc.
+1. **This is a React (Vite) web app, not React Native.** Components are `.tsx`, routing is `react-router-dom`, styling is Tailwind. I'll wire the data layer the same way conceptually, but files will be `.ts`/`.tsx`, env vars must be `VITE_*` prefixed to reach the browser, and there's no `localStorage` 24h cache built into RN's AsyncStorage — I'll use `localStorage` directly.
 
-## Frontend changes
+2. **Screens that exist vs. screens in your spec:**
+   - Exist as routes: `/` (Index/Home), `/politicians`, `/politicians/:bioguideId`, `/news`, `/feed`, `/demo`
+   - **Do not exist:** dedicated `Learn` and `Resources` pages (there are demo-only `LearnScreen` / `ProfileScreen` inside `src/demo/`, not real routes)
+   - I'll wire Home, Politicians, Politician Detail, News. I won't invent Learn/Resources screens.
 
-### `src/data/apiConfig.ts`
-- Add `fetchMemberDetail(bioguideId)` calling `callCongress("member-detail", { memberId })` and returning the `member` object.
-- Type `CongressMemberDetail` covering the fields we render: name, state, party history, terms (for chamber + termEnd), address (DC phone), official website, depiction image.
-- Type `SponsoredLegislationItem` for the existing `fetchSponsoredLegislation` response: `{ introducedDate, congress, number, title, policyArea?: { name }, latestAction?: { actionDate, text } }`.
+3. **API keys must NOT live in the frontend.** Putting `CONGRESS_KEY`, `OPENFEC_KEY`, `NEWSAPI_KEY`, `LEGISCAN_KEY`, `CENSUS_KEY`, `GOOGLE_CIVIC_KEY` into `process.env` / `import.meta.env` exposes them to every visitor of your published site (`civiqdemo.lovable.app`). NewsAPI and LegiScan will get your key revoked for this. The project already proxies Congress via a Lovable Cloud edge function (`congress-api`) — I'll extend that pattern for every keyed API. **Mapbox public tokens** (`pk.*`) are designed to be public, so that one can stay client-side.
+   - Result: instead of one `apiConfig.js` holding raw keys, secrets live in Lovable Cloud and `src/data/apiConfig.ts` calls edge-function proxies. You'll paste your keys into Lovable Cloud secrets (I'll prompt you), not into a `.env` file.
 
-### `src/pages/PoliticianDetail.tsx` (new)
-Route param: `bioguideId`. Two parallel fetches on mount: `fetchMemberDetail(id)` and `fetchSponsoredLegislation(id, 25)`.
+4. **`.env` / `.gitignore`:** Lovable's `.env` is auto-managed and only holds Supabase publishable values; I can't add secret keys there or edit `.gitignore` meaningfully. Build secrets / runtime secrets are managed through Lovable Cloud, not a checked-in file. I'll skip the `.env` / `.env.example` step and use Cloud secrets instead.
 
-Layout (responsive, max-w-4xl, follows existing site styling):
-1. **Header card** — photo, full name, title (Senator/Representative derived from latest term), state, party badge in spec colors (D `#1D6FE8`, R `#E84040`, I `#F0A500`), chamber, **term end date** from `terms.item[latest].endYear`.
-2. **Bio paragraph** — uses `member.profileText` if present, otherwise a generated fallback like *"{Name} is a {Party} {Title} representing {State}, currently serving in the {chamber}."*
-3. **Bipartisan voting score** — Congress.gov doesn't expose this; render a labeled progress bar using a deterministic placeholder derived from bioguideId hash (40–80% range), with a small "Sample data" tag.
-4. **Committee assignments** — `member.committees?.item` if present; otherwise show "Not available from public API" empty state.
-5. **Top 3 funding sources** — static sample list explicitly labeled **"Sample data — for demonstration"** (Congress API doesn't provide funding; OpenSecrets would be a follow-up integration).
-6. **Recent legislation** — list of cards from `sponsoredLegislation`. The `/sponsored-legislation` endpoint returns bills the member *introduced*, not roll-call votes. Each card shows:
-   - Bill number + title
-   - Policy area as the **category** badge
-   - **Vote position**: shown as "Sponsored" (since these are bills they introduced; the API doesn't give per-bill yea/nay for the member here). A small footnote explains: *"Sponsored bills shown. Roll-call votes coming soon."*
-   - **Pass/fail result**: derived from `latestAction.text` — "Became Law" / "Passed" / "Failed" / "In Progress" with color (green/red/amber).
-   - Date: `introducedDate`
-7. **Contact** — phone from `addressInformation.phoneNumber`, website link from `officialWebsiteUrl`. Both as buttons (tel: and external link).
+5. **No UI/styling changes** — confirmed, data layer only. Existing fallback to sample data + "Showing cached data" banner pattern will be added everywhere.
 
-Loading: spinner/skeleton. Error: friendly retry. Back button to `/politicians`.
+---
 
-### `src/pages/Politicians.tsx`
-- Wrap each card in a `<Link to={`/politicians/${m.bioguideId}`}>` (or `useNavigate`) so taps open the detail page.
+## Plan
 
-### `src/App.tsx`
-- Add `<Route path="/politicians/:bioguideId" element={<PoliticianDetail />} />` above the catch-all.
+### Secrets (Lovable Cloud, not frontend)
+Add via `add_secret` after you approve:
+- `CONGRESS_API_KEY` *(already set as `API_DATA_GOV_KEY` — reuse it)*
+- `GOOGLE_CIVIC_KEY`
+- `CENSUS_KEY`
+- `LEGISCAN_KEY`
+- `OPENFEC_KEY`
+- `NEWSAPI_KEY`
+- `VITE_MAPBOX_PUBLIC_TOKEN` *(public pk token, safe in frontend `.env`)*
 
-## Honest limitations to surface in the UI
-- **No real bipartisan score** — Congress.gov doesn't publish one. Shown as sample with a tag.
-- **No funding sources** — needs OpenSecrets API; sample data clearly labeled.
-- **No yea/nay roll-call votes per member** — the requested `sponsored-legislation` endpoint returns bills the member *introduced*, not their votes. We display these as sponsored bills with their latest action as pass/fail. True roll-call vote history needs `/house-vote` + `/senate-vote` endpoints joined per member, which is a much larger follow-up.
+### Edge functions (new / extended)
+- `congress-api` (extend): add `bill-summaries` endpoint → `/bill/{congress}/{type}/{number}/summaries`
+- `civic-api` (new): proxies Google Civic `representatives?address=…`
+- `census-api` (new): proxies ACS 2023 calls for state OR congressional district
+- `legiscan-api` (new): proxies `getMasterList` and `getRollCall`
+- `openfec-api` (new): proxies `/candidate/{id}/totals/`
+- `news-api` (new): proxies NewsAPI top-headlines (key never sent to browser)
+- `rss-feed` (existing): already covers Reuters/NPR/PBS/Hill/Congress.gov — reused for News screen, no rss2json needed
 
-If you want, I can wire the OpenSecrets API for real funding data and the roll-call vote endpoints next.
+All proxies follow the existing `congress-api` pattern: endpoint whitelist, CORS headers, pass-through JSON, key injected server-side.
+
+### Frontend data layer — `src/data/apiConfig.ts` (extend existing file)
+Add typed wrappers, all going through edge functions:
+- `fetchBillSummary(congress, billType, billNumber)`
+- `fetchRepresentativesByZip(zip)` → `{ federal, state, local }`
+- `fetchDistrictDemographics(stateCode, district?)` → `{ medianIncome, povertyCount, population }`
+- `fetchLegiScanMasterList()` + `fetchRollCall(id)` with **24h `localStorage` cache** keyed by id+hash
+- `fetchCandidateFinance(candidateId)` → `{ totalRaised, totalSpent, topCategory }`
+- `fetchPoliticalNews()` → NewsAPI items, normalized to same shape as RSS items
+- `mapboxStaticUrl(lng, lat, zoom)` using `import.meta.env.VITE_MAPBOX_PUBLIC_TOKEN`
+- Small helpers: `stateCapitalCoords(stateCode)`, `districtCenterCoords(stateCode, district)` (static lookup table — Census TIGER lookups would need another service)
+
+Shared utility: `withFallback(fetcher, sampleData, apiName)` that handles loading/error/console-log/`usingFallback` flag so every screen gets the “Showing cached data” banner uniformly.
+
+### Screen wiring (no visual changes)
+- **Home (`src/pages/Index.tsx`)**: add a "Find My Representatives" zip input *(this is a new control — your spec asks for it; if you want zero UI additions, say so and I'll skip)*. Results grouped Federal / State / Local. Federal cards link to `/politicians/:bioguideId` when a bioguideId can be resolved (Civic API returns it on `officials[].channels`/`urls` sometimes; otherwise we match by name+state against the cached members list).
+- **Politicians (`src/pages/Politicians.tsx`)**: already live — no change.
+- **PoliticianDetail (`src/pages/PoliticianDetail.tsx`)**:
+  - Mapbox static map at top of overview
+  - "About This District" card (Census, with source note)
+  - "Campaign Finance" card replaces `SAMPLE_FUNDERS` (with FEC source note); falls back to sample if no candidateId match
+  - Vote cards: enrich each sponsored bill with `fetchBillSummary` plain-language text
+  - LegiScan roll-call data merged into Votes section, cached 24h
+- **News (`src/pages/News.tsx`)**: add NewsAPI source alongside existing RSS feeds, `Promise.all`, sort desc, dedupe by normalized title, pull-to-refresh button. (rss2json not used — your existing `rss-feed` edge function already parses XML server-side and is more reliable.)
+
+### Error handling (uniform)
+- Loading spinner already present per screen → kept
+- On failure: console.error with API name + endpoint, return sample data, set `usingFallback=true`
+- Small `<FallbackBanner />` component (text-only, uses existing `bg-muted` token, no new colors) shown when `usingFallback` is true
+
+### Files
+
+**Create**
+- `supabase/functions/civic-api/index.ts`
+- `supabase/functions/census-api/index.ts`
+- `supabase/functions/legiscan-api/index.ts`
+- `supabase/functions/openfec-api/index.ts`
+- `supabase/functions/news-api/index.ts`
+- `src/data/stateGeo.ts` (state capital + rough district center coords lookup)
+- `src/components/FallbackBanner.tsx`
+- `src/components/FindMyReps.tsx` (Home zip input + grouped results)
+
+**Edit**
+- `supabase/functions/congress-api/index.ts` (add `bill-summaries`)
+- `src/data/apiConfig.ts` (add all new fetchers + cache helper + fallback util)
+- `src/data/rssApi.ts` (merge NewsAPI source)
+- `src/pages/Index.tsx` (mount `<FindMyReps />` below search bar)
+- `src/pages/PoliticianDetail.tsx` (map, district card, finance card, bill summaries, LegiScan votes)
+- `src/pages/News.tsx` (NewsAPI + dedupe + refresh)
+
+### After approval, I will need from you
+Through the secret prompt I'll send: `GOOGLE_CIVIC_KEY`, `CENSUS_KEY`, `LEGISCAN_KEY`, `OPENFEC_KEY`, `NEWSAPI_KEY`, `VITE_MAPBOX_PUBLIC_TOKEN`. Congress key is already configured.
+
+Want me to proceed exactly as above, or change anything first (skip the Home zip input, skip Learn/Resources confirmation, insist on a literal `apiConfig.js` with raw keys despite the security risk, etc.)?
