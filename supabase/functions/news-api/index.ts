@@ -11,10 +11,11 @@ Deno.serve(async (req) => {
       });
     }
     const url = new URL(req.url);
-    const country = url.searchParams.get("country") ?? "us";
-    const category = url.searchParams.get("category") ?? "politics";
+    const q = url.searchParams.get("q") ?? "congress OR senate OR legislation OR politics";
+    const language = url.searchParams.get("language") ?? "en";
+    const sortBy = url.searchParams.get("sortBy") ?? "publishedAt";
     const pageSize = url.searchParams.get("pageSize") ?? "20";
-    const target = `https://newsapi.org/v2/top-headlines?country=${encodeURIComponent(country)}&category=${encodeURIComponent(category)}&pageSize=${encodeURIComponent(pageSize)}&apiKey=${key}`;
+    const target = `https://newsapi.org/v2/everything?q=${encodeURIComponent(q)}&language=${encodeURIComponent(language)}&sortBy=${encodeURIComponent(sortBy)}&pageSize=${encodeURIComponent(pageSize)}&apiKey=${key}`;
     const r = await fetch(target);
     const text = await r.text();
     return new Response(text, {
