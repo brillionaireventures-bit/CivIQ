@@ -340,26 +340,43 @@ export default function PoliticianDetail() {
           )}
         </section>
 
-        {/* Funders */}
-        <section>
+        {/* Campaign Finance */}
+        <section className="rounded-xl border border-border/60 bg-card p-4">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Top 3 funding sources
+              Campaign Finance
             </h2>
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Sample data
-            </span>
+            {financeFallback && <FallbackBanner message="Sample data — no FEC match" />}
           </div>
-          <ul className="space-y-1.5">
-            {SAMPLE_FUNDERS.map((f) => (
-              <li
-                key={f}
-                className="rounded-lg bg-muted/40 px-3 py-2 text-sm"
-              >
-                {f}
-              </li>
-            ))}
-          </ul>
+          {finance ? (
+            <dl className="grid grid-cols-3 gap-3 text-center">
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Total raised</dt>
+                <dd className="mt-1 font-display text-lg font-bold">{fmtUSD(finance.totalRaised)}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Total spent</dt>
+                <dd className="mt-1 font-display text-lg font-bold">{fmtUSD(finance.totalSpent)}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Top category</dt>
+                <dd className="mt-1 text-sm font-semibold leading-tight">
+                  {finance.topCategory ?? "—"}
+                </dd>
+              </div>
+            </dl>
+          ) : financeFallback ? (
+            <ul className="space-y-1.5">
+              {SAMPLE_FUNDERS.map((f) => (
+                <li key={f} className="rounded-lg bg-muted/40 px-3 py-2 text-sm">{f}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">Loading FEC data…</p>
+          )}
+          <p className="mt-3 text-[10px] uppercase tracking-wider text-muted-foreground">
+            Source: Federal Election Commission
+          </p>
         </section>
 
         {/* Recent legislation / votes */}
