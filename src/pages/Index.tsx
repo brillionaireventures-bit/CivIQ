@@ -184,6 +184,8 @@ const Index = () => {
                 </div>
               ))}
             </dl>
+
+            <FindMyReps />
           </motion.div>
 
           {/* Phone preview — CivIQ Feed live */}
