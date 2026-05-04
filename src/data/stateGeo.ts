@@ -93,15 +93,22 @@ export function stateGeo(input?: string): StateGeo | undefined {
   return code ? STATE_GEO[code] : undefined;
 }
 
-// Mapbox static map URL helper.
+// Mapbox static map URL helper — proxies through the mapbox-static edge function
+// so the Mapbox token stays server-side as a Cloud secret.
 export function mapboxStaticUrl(
   lng: number,
   lat: number,
   zoom: number,
   width = 600,
   height = 200,
-): string | undefined {
-  const token = import.meta.env.VITE_MAPBOX_PUBLIC_TOKEN as string | undefined;
-  if (!token) return undefined;
-  return `https://api.mapbox.com/styles/v1/mapbox/light-v11/static/${lng},${lat},${zoom},0/${width}x${height}@2x?access_token=${token}`;
+): string {
+  const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID as string;
+  const params = new URLSearchParams({
+    lon: String(lng),
+    lat: String(lat),
+    zoom: String(zoom),
+    width: String(width),
+    height: String(height),
+  });
+  return `https://${projectId}.supabase.co/functions/v1/mapbox-static?${params.toString()}`;
 }
