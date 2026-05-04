@@ -410,6 +410,11 @@ export default function PoliticianDetail() {
                         Sponsored
                       </span>
                     </div>
+                    {summaries[keyForBill(b)] && (
+                      <p className="mt-2 line-clamp-3 text-[12px] leading-snug text-muted-foreground">
+                        {summaries[keyForBill(b)]}
+                      </p>
+                    )}
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                       <span
                         className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusStyle[status]}`}
