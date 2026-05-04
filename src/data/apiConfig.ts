@@ -159,3 +159,311 @@ export function latestTermEndYear(member: Pick<CongressMember, "terms">): number
   return latest?.endYear;
 }
 
+
+// ─────────────────────────────────────────────────────────────
+// Bill summaries (Congress.gov) — plain-language description
+// ─────────────────────────────────────────────────────────────
+export interface BillSummary {
+  versionCode?: string;
+  actionDate?: string;
+  actionDesc?: string;
+  text?: string;
+  updateDate?: string;
+}
+
+export async function fetchBillSummary(
+  congress: number | string,
+  billType: string,
+  billNumber: number | string,
+): Promise<string | null> {
+  try {
+    const data = await callCongress<{ summaries?: BillSummary[] }>("bill-summaries", {
+      congress,
+      billType,
+      billNumber,
+    });
+    const first = (data.summaries ?? [])[0];
+    if (!first?.text) return null;
+    // Strip HTML tags for plain text rendering
+    return first.text.replace(/<[^>]+>/g, "").trim();
+  } catch (err) {
+    console.error("fetchBillSummary error:", err, { congress, billType, billNumber });
+    return null;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Generic 24h localStorage cache
+// ─────────────────────────────────────────────────────────────
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+export function cacheGet<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const { value, expires } = JSON.parse(raw) as { value: T; expires: number };
+    if (Date.now() > expires) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+export function cacheSet<T>(key: string, value: T, ttlMs = ONE_DAY_MS): void {
+  try {
+    localStorage.setItem(key, JSON.stringify({ value, expires: Date.now() + ttlMs }));
+  } catch {
+    /* quota exceeded — ignore */
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Google Civic — Find My Representatives
+// ─────────────────────────────────────────────────────────────
+export interface CivicOfficial {
+  name: string;
+  party?: string;
+  phones?: string[];
+  urls?: string[];
+  photoUrl?: string;
+  channels?: { type: string; id: string }[];
+}
+export interface CivicOffice {
+  name: string;
+  divisionId: string;
+  levels?: string[];
+  roles?: string[];
+  officialIndices: number[];
+}
+export interface CivicResponse {
+  offices?: CivicOffice[];
+  officials?: CivicOfficial[];
+}
+
+export interface RepGroup {
+  federal: { office: CivicOffice; official: CivicOfficial }[];
+  state: { office: CivicOffice; official: CivicOfficial }[];
+  local: { office: CivicOffice; official: CivicOfficial }[];
+}
+
+export async function fetchRepresentativesByZip(zip: string): Promise<RepGroup> {
+  const empty: RepGroup = { federal: [], state: [], local: [] };
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      `civic-api?address=${encodeURIComponent(zip)}`,
+      { method: "GET" },
+    );
+    if (error) throw error;
+    const resp = data as CivicResponse;
+    const out: RepGroup = { federal: [], state: [], local: [] };
+    (resp.offices ?? []).forEach((office) => {
+      const level = (office.levels ?? [])[0] ?? "";
+      const bucket =
+        level === "country" ? "federal" :
+        level === "administrativeArea1" ? "state" : "local";
+      office.officialIndices.forEach((i) => {
+        const official = resp.officials?.[i];
+        if (official) out[bucket].push({ office, official });
+      });
+    });
+    return out;
+  } catch (err) {
+    console.error("fetchRepresentativesByZip error:", err, { zip });
+    return empty;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Census ACS5 2023 demographics
+// ─────────────────────────────────────────────────────────────
+export interface DistrictDemographics {
+  name?: string;
+  medianHouseholdIncome?: number;
+  populationBelowPoverty?: number;
+  totalPopulation?: number;
+}
+
+export async function fetchDistrictDemographics(
+  stateFips: string,
+  district?: string | number,
+): Promise<DistrictDemographics | null> {
+  try {
+    const params = new URLSearchParams({ state: stateFips });
+    if (district !== undefined && district !== null && String(district).length > 0) {
+      params.set("district", String(district));
+    }
+    const { data, error } = await supabase.functions.invoke(
+      `census-api?${params.toString()}`,
+      { method: "GET" },
+    );
+    if (error) throw error;
+    // Census returns [headers, ...rows]
+    const arr = data as unknown[][];
+    if (!Array.isArray(arr) || arr.length < 2) return null;
+    const [headers, row] = arr as [string[], (string | number)[]];
+    const idx = (k: string) => headers.indexOf(k);
+    const num = (v: unknown) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : undefined;
+    };
+    return {
+      name: String(row[idx("NAME")] ?? ""),
+      medianHouseholdIncome: num(row[idx("B19013_001E")]),
+      populationBelowPoverty: num(row[idx("B17001_002E")]),
+      totalPopulation: num(row[idx("B01003_001E")]),
+    };
+  } catch (err) {
+    console.error("fetchDistrictDemographics error:", err, { stateFips, district });
+    return null;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// LegiScan (24h cached)
+// ─────────────────────────────────────────────────────────────
+export interface LegiScanMasterBill {
+  bill_id: number;
+  number: string;
+  title: string;
+  status: number;
+  status_date: string;
+  url: string;
+  change_hash: string;
+  last_action: string;
+  last_action_date: string;
+}
+
+export async function fetchLegiScanMasterList(state = "US"): Promise<LegiScanMasterBill[]> {
+  const cacheKey = `legiscan:masterlist:${state}`;
+  const cached = cacheGet<LegiScanMasterBill[]>(cacheKey);
+  if (cached) return cached;
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      `legiscan-api?op=getMasterList&state=${encodeURIComponent(state)}`,
+      { method: "GET" },
+    );
+    if (error) throw error;
+    const ml = (data as { masterlist?: Record<string, LegiScanMasterBill> }).masterlist ?? {};
+    const bills = Object.entries(ml)
+      .filter(([k]) => k !== "session")
+      .map(([, v]) => v);
+    cacheSet(cacheKey, bills);
+    return bills;
+  } catch (err) {
+    console.error("fetchLegiScanMasterList error:", err, { state });
+    return [];
+  }
+}
+
+export async function fetchRollCall(rollCallId: number | string): Promise<unknown | null> {
+  const cacheKey = `legiscan:rollcall:${rollCallId}`;
+  const cached = cacheGet<unknown>(cacheKey);
+  if (cached) return cached;
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      `legiscan-api?op=getRollCall&id=${encodeURIComponent(String(rollCallId))}`,
+      { method: "GET" },
+    );
+    if (error) throw error;
+    const rc = (data as { roll_call?: unknown }).roll_call ?? null;
+    if (rc) cacheSet(cacheKey, rc);
+    return rc;
+  } catch (err) {
+    console.error("fetchRollCall error:", err, { rollCallId });
+    return null;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// OpenFEC campaign finance
+// ─────────────────────────────────────────────────────────────
+export interface CandidateFinance {
+  candidateId: string;
+  cycle?: number;
+  totalRaised?: number;
+  totalSpent?: number;
+  topCategory?: string;
+}
+
+export async function searchFecCandidate(
+  name: string,
+  state?: string,
+  office?: "H" | "S",
+): Promise<string | null> {
+  try {
+    const params = new URLSearchParams({ endpoint: "search", name });
+    if (state) params.set("state", state);
+    if (office) params.set("office", office);
+    const { data, error } = await supabase.functions.invoke(
+      `openfec-api?${params.toString()}`,
+      { method: "GET" },
+    );
+    if (error) throw error;
+    const results = (data as { results?: Array<{ candidate_id: string }> }).results ?? [];
+    return results[0]?.candidate_id ?? null;
+  } catch (err) {
+    console.error("searchFecCandidate error:", err, { name, state, office });
+    return null;
+  }
+}
+
+export async function fetchCandidateFinance(
+  candidateId: string,
+): Promise<CandidateFinance | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      `openfec-api?endpoint=totals&candidateId=${encodeURIComponent(candidateId)}`,
+      { method: "GET" },
+    );
+    if (error) throw error;
+    const r = (data as { results?: Array<Record<string, unknown>> }).results ?? [];
+    const top = r[0];
+    if (!top) return null;
+    const totals: Array<[string, number]> = [
+      ["Individual contributions", Number(top.individual_contributions ?? 0)],
+      ["PAC contributions", Number(top.other_political_committee_contributions ?? 0)],
+      ["Party contributions", Number(top.political_party_committee_contributions ?? 0)],
+      ["Candidate self-funding", Number(top.candidate_contribution ?? 0)],
+    ];
+    totals.sort((a, b) => b[1] - a[1]);
+    return {
+      candidateId,
+      cycle: Number(top.cycle) || undefined,
+      totalRaised: Number(top.receipts) || undefined,
+      totalSpent: Number(top.disbursements) || undefined,
+      topCategory: totals[0]?.[1] > 0 ? totals[0][0] : undefined,
+    };
+  } catch (err) {
+    console.error("fetchCandidateFinance error:", err, { candidateId });
+    return null;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// NewsAPI top political headlines
+// ─────────────────────────────────────────────────────────────
+export interface NewsArticle {
+  title: string;
+  description?: string;
+  url: string;
+  source?: { name?: string };
+  publishedAt?: string;
+  urlToImage?: string;
+}
+
+export async function fetchPoliticalNews(): Promise<NewsArticle[]> {
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      `news-api?country=us&category=politics&pageSize=20`,
+      { method: "GET" },
+    );
+    if (error) throw error;
+    return (data as { articles?: NewsArticle[] }).articles ?? [];
+  } catch (err) {
+    console.error("fetchPoliticalNews error:", err);
+    return [];
+  }
+}
