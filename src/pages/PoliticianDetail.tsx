@@ -179,6 +179,10 @@ export default function PoliticianDetail() {
     // @ts-expect-error - field varies in API
     (member.committees?.item ?? []).map((c: any) => c?.name ?? c?.committee?.name).filter(Boolean);
 
+  const geo = stateGeo(member.state);
+  const zoom = chamber === "Senate" ? 7 : 10;
+  const mapUrl = geo ? mapboxStaticUrl(geo.lng, geo.lat, zoom) : undefined;
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border/60 bg-card/40 backdrop-blur">
