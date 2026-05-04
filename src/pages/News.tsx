@@ -99,8 +99,8 @@ const News = () => {
         </div>
 
         <div className="container flex gap-1.5 overflow-x-auto pb-3">
-          {(["All", ...RSS_FEEDS.map((f) => f.name)] as SourceFilter[]).map((s) => {
-            const feed = RSS_FEEDS.find((f) => f.name === s);
+          {(["All", ...allFeeds.map((f) => f.name)] as SourceFilter[]).map((s) => {
+            const feed = allFeeds.find((f) => f.name === s);
             const active = source === s;
             return (
               <button
