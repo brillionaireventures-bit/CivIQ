@@ -1,16 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2, Phone, Globe, ExternalLink, Info } from "lucide-react";
 import {
   fetchMemberDetail,
   fetchSponsoredLegislation,
+  fetchBillSummary,
+  fetchDistrictDemographics,
+  fetchCandidateFinance,
+  searchFecCandidate,
   partyCode,
   deriveChamber,
   latestTermEndYear,
   PARTY_HEX,
   type CongressMemberDetail,
   type SponsoredLegislationItem,
+  type DistrictDemographics,
+  type CandidateFinance,
 } from "@/data/apiConfig";
+import { stateGeo, stateCode, mapboxStaticUrl } from "@/data/stateGeo";
+import { FallbackBanner } from "@/components/FallbackBanner";
 
 const partyLabel = { D: "Democrat", R: "Republican", I: "Independent" } as const;
 
