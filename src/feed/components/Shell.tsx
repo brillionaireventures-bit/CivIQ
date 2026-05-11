@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { Home, PlusSquare, BookOpen, User as UserIcon } from "lucide-react";
+import { Home, PlusSquare, BookOpen, User as UserIcon, Library } from "lucide-react";
 import { useFeed } from "../FeedContext";
 import { CivicIndexBadge, INK, MUTED, NAVY, NAVY_2, BLUE, GOLD } from "./Badges";
 
@@ -37,10 +37,11 @@ export const TopBar = ({ title, leading }: { title: string; leading?: ReactNode 
 
 export const FeedTabBar = () => {
   const { screen, setScreen, setViewingUserId, me } = useFeed();
-  const tabs: { id: typeof screen; label: string; icon: typeof Home; onTap?: () => void }[] = [
+  const tabs: { id: typeof screen | "civipedia"; label: string; icon: typeof Home; onTap?: () => void; href?: string }[] = [
     { id: "feed", label: "Feed", icon: Home },
     { id: "compose", label: "Post", icon: PlusSquare },
     { id: "quizzes", label: "Quizzes", icon: BookOpen },
+    { id: "civipedia", label: "Civipedia", icon: Library, href: "/library" },
     { id: "profile", label: "You", icon: UserIcon, onTap: () => setViewingUserId(me.id) },
   ];
 
@@ -49,14 +50,18 @@ export const FeedTabBar = () => {
       className="sticky bottom-0 z-30 flex items-stretch justify-around border-t px-2 pb-2 pt-1.5 backdrop-blur-md"
       style={{ background: `${NAVY}EE`, borderColor: `${BLUE}20` }}
     >
-      {tabs.map(({ id, label, icon: Icon, onTap }) => {
+      {tabs.map(({ id, label, icon: Icon, onTap, href }) => {
         const active = screen === id || (id === "quizzes" && screen === "quiz");
         return (
           <button
             key={id}
             onClick={() => {
+              if (href) {
+                window.location.href = href;
+                return;
+              }
               onTap?.();
-              setScreen(id);
+              setScreen(id as typeof screen);
             }}
             className="flex flex-col items-center gap-0.5 px-3 py-1"
             style={{ color: active ? GOLD : MUTED }}

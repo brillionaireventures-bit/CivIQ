@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2, Clock, Sparkles } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, Sparkles, ScrollText, Building2, Crown, BookOpen, Clock as ClockIcon, Users } from "lucide-react";
+
+const civipediaSections = [
+  { href: "/library/documents", title: "Founding Documents", desc: "Constitution, Bill of Rights, Declaration", icon: ScrollText },
+  { href: "/library/structure", title: "Government Structure", desc: "Three branches & how a bill becomes law", icon: Building2 },
+  { href: "/library/presidents", title: "Presidents", desc: "Washington to today", icon: Crown },
+  { href: "/library/policies", title: "Policy Center", desc: "Live executive orders & policy", icon: BookOpen },
+  { href: "/library/timeline", title: "U.S. Timeline", desc: "Key events in American history", icon: ClockIcon },
+  { href: "/library/directory", title: "Directory", desc: "Current officials, all branches", icon: Users },
+];
 import { useDemo } from "../DemoContext";
 import { guides } from "@/data/civiq";
 
@@ -73,6 +82,26 @@ export const LearnScreen = () => {
             </li>
           );
         })}
+
+        {/* Civipedia */}
+        <li className="px-1 pt-5">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-accent">
+            Civipedia · American Democracy Reference
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {civipediaSections.map(({ href, title, desc, icon: Icon }) => (
+              <a
+                key={href}
+                href={href}
+                className="rounded-xl border border-border/60 bg-card p-3 transition hover:border-accent/60 hover:shadow-soft"
+              >
+                <Icon className="h-4 w-4 text-accent" />
+                <p className="mt-2 text-[12px] font-semibold leading-tight">{title}</p>
+                <p className="mt-0.5 text-[10px] text-muted-foreground line-clamp-2">{desc}</p>
+              </a>
+            ))}
+          </div>
+        </li>
 
         {/* Legal */}
         <li className="px-2 pt-4">
