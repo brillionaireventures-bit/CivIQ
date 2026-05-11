@@ -8,6 +8,7 @@ import {
   fetchDistrictDemographics,
   fetchCandidateFinance,
   searchFecCandidate,
+  fetchRecentVotesForMember,
   partyCode,
   deriveChamber,
   latestTermEndYear,
@@ -16,6 +17,7 @@ import {
   type SponsoredLegislationItem,
   type DistrictDemographics,
   type CandidateFinance,
+  type VoteRecord,
 } from "@/data/apiConfig";
 import { stateGeo, stateCode, mapboxStaticUrl } from "@/data/stateGeo";
 import { FallbackBanner } from "@/components/FallbackBanner";
@@ -63,6 +65,7 @@ export default function PoliticianDetail() {
   const [demographicsFallback, setDemographicsFallback] = useState(false);
   const [finance, setFinance] = useState<CandidateFinance | null>(null);
   const [financeFallback, setFinanceFallback] = useState(false);
+  const [votes, setVotes] = useState<VoteRecord[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -141,6 +144,20 @@ export default function PoliticianDetail() {
       cancelled = true;
     };
   }, [member]);
+
+  // Fetch recent votes once member is loaded
+  useEffect(() => {
+    if (!member) return;
+    let cancelled = false;
+    const ch = deriveChamber(member);
+    const name = member.directOrderName ?? member.name;
+    fetchRecentVotesForMember(bioguideId, ch, name, member.state, 10).then((v) => {
+      if (!cancelled) setVotes(v);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [member, bioguideId]);
 
   if (loading) {
     return (
@@ -377,6 +394,70 @@ export default function PoliticianDetail() {
           <p className="mt-3 text-[10px] uppercase tracking-wider text-muted-foreground">
             Source: Federal Election Commission
           </p>
+        </section>
+
+        {/* Recent floor votes */}
+        <section>
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Recent votes
+            </h2>
+            {votes && votes.length > 0 && (
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Source: {votes[0].source === "congress.gov" ? "Congress.gov" : "LegisCan (fallback)"}
+              </span>
+            )}
+          </div>
+          {votes === null ? (
+            <p className="text-sm text-muted-foreground">Loading recent votes…</p>
+          ) : votes.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No recent floor votes recorded.</p>
+          ) : (
+            <ul className="space-y-2">
+              {votes.map((v, i) => {
+                const pos = (v.memberPosition ?? "").toLowerCase();
+                const posStyle = pos.startsWith("yea") || pos.startsWith("aye")
+                  ? "bg-success/15 text-success border-success/30"
+                  : pos.startsWith("nay") || pos.startsWith("no")
+                    ? "bg-destructive/15 text-destructive border-destructive/30"
+                    : "bg-muted text-muted-foreground border-border";
+                const result = (v.result ?? "").toLowerCase();
+                const resultStatus: ResultStatus = result.includes("pass") || result.includes("agreed")
+                  ? "Passed"
+                  : result.includes("fail") || result.includes("reject")
+                    ? "Failed"
+                    : "In Progress";
+                return (
+                  <li key={`${v.billNumber}-${i}`} className="rounded-xl border border-border/60 bg-card p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          {v.billNumber}
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold leading-snug">
+                          {v.question}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${posStyle}`}>
+                        {v.memberPosition}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusStyle[resultStatus]}`}>
+                        {v.result}
+                      </span>
+                      {v.voteDate && <span>{v.voteDate}</span>}
+                      {v.billUrl && (
+                        <a href={v.billUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline hover:text-foreground">
+                          View bill <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
         {/* Recent legislation / votes */}

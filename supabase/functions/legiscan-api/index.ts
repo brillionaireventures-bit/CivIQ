@@ -1,6 +1,13 @@
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
-const ALLOWED_OPS = new Set(["getMasterList", "getRollCall", "getBill"]);
+const ALLOWED_OPS = new Set([
+  "getMasterList",
+  "getRollCall",
+  "getBill",
+  "getSessionList",
+  "getSessionPeople",
+  "getPerson",
+]);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -23,8 +30,10 @@ Deno.serve(async (req) => {
     const params = new URLSearchParams({ key, op });
     const state = url.searchParams.get("state");
     const id = url.searchParams.get("id");
+    const sessionId = url.searchParams.get("sessionId");
     if (state) params.set("state", state);
     if (id) params.set("id", id);
+    if (sessionId) params.set("id", sessionId); // legiscan uses 'id' for session_id too
     const target = `https://api.legiscan.com/?${params.toString()}`;
     const r = await fetch(target);
     const text = await r.text();

@@ -9,6 +9,10 @@ const ALLOWED_ENDPOINTS = new Set([
   "sponsored-legislation",
   "member-detail",
   "bill-summaries",
+  "house-votes",
+  "house-vote-members",
+  "senate-votes",
+  "senate-vote-members",
 ]);
 
 Deno.serve(async (req) => {
@@ -30,6 +34,8 @@ Deno.serve(async (req) => {
     const memberId = url.searchParams.get("memberId");
     const limit = url.searchParams.get("limit") ?? "20";
     const congress = url.searchParams.get("congress");
+    const session = url.searchParams.get("session");
+    const voteNumber = url.searchParams.get("voteNumber");
     const billType = url.searchParams.get("billType");
     const billNumber = url.searchParams.get("billNumber");
 
@@ -75,6 +81,31 @@ Deno.serve(async (req) => {
         }
         path = `/bill/${encodeURIComponent(congress)}/${encodeURIComponent(billType.toLowerCase())}/${encodeURIComponent(billNumber)}/summaries?format=json`;
         break;
+      case "house-votes":
+      case "senate-votes": {
+        if (!congress) {
+          return new Response(
+            JSON.stringify({ error: "congress required for vote endpoints" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+        const chamber = endpoint === "house-votes" ? "house-vote" : "senate-vote";
+        const sessSeg = session ? `/${encodeURIComponent(session)}` : "";
+        path = `/${chamber}/${encodeURIComponent(congress)}${sessSeg}?limit=${encodeURIComponent(limit)}&format=json`;
+        break;
+      }
+      case "house-vote-members":
+      case "senate-vote-members": {
+        if (!congress || !session || !voteNumber) {
+          return new Response(
+            JSON.stringify({ error: "congress, session, voteNumber required" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+        const chamber = endpoint === "house-vote-members" ? "house-vote" : "senate-vote";
+        path = `/${chamber}/${encodeURIComponent(congress)}/${encodeURIComponent(session)}/${encodeURIComponent(voteNumber)}/members?format=json`;
+        break;
+      }
       default:
         path = `/member?limit=${encodeURIComponent(limit)}&format=json`;
     }
