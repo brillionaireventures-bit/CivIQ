@@ -73,6 +73,20 @@ export const LearnScreen = () => {
             </li>
           );
         })}
+
+        {/* Legal */}
+        <li className="px-2 pt-4">
+          <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            Legal
+          </p>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+            <a href="/terms" target="_blank" rel="noreferrer" className="underline">Terms of Service</a>
+            <a href="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>
+          </div>
+          <p className="mt-2 text-[10px] text-muted-foreground">
+            © 2026 Brillionaire Ventures. CivIQ™ is a trademark of Brillionaire Ventures.
+          </p>
+        </li>
       </ul>
     </div>
   );
