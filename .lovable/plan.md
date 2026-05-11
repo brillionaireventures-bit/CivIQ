@@ -1,72 +1,49 @@
 ## Goal
 
-Replace the four `// TODO: paste content here` stubs in `src/data/library/` with reasonable, editable default datasets. Pages already consume these exports (`PRESIDENTS`, `CURRENT_CABINET`, `SUPREME_COURT_JUSTICES`, `FOUNDING_DOCUMENTS`, `US_HISTORY_EVENTS`, `POLICIES`), so I'll keep the existing export names and flesh out the shapes.
+1. Add a **Civipedia** tab to the CivIQ Feed bottom nav, linking to the Library home.
+2. In the Demo app's **Learn** tab, keep the daily learning modules and add a Civipedia section (the 6 library cards) on the same screen.
+3. Add a new **Feed** tab to the Demo app's bottom navigation that opens the social FeedApp.
 
-## Sources
+No styling system, routes elsewhere, or business logic outside these surfaces will change.
 
-- **Presidents & Cabinet:** whitehouse.gov, Library of Congress "Presidents of the United States" guide
-- **Supreme Court:** supremecourt.gov
-- **Founding Documents:** archives.gov (National Archives)
-- **Timeline:** Library of Congress "Today in History," history.com
-- **Policies:** congress.gov, govtrack.us, federalregister.gov for landmark legislation
+---
 
-All entries will be conservative, fact-checked summaries with `sourceUrl` fields so you can verify and edit.
+## Changes
 
-## Files to modify
+### 1. Feed bottom nav — add Civipedia tab
+**File:** `src/feed/components/Shell.tsx`
+- Add a 5th tab between "Quizzes" and "You": `{ id: "civipedia", label: "Civipedia", icon: Library }` (lucide `Library` icon).
+- Tapping it navigates the browser to `/library` (use `window.location.href = "/library"` or `<a>` since the Feed app uses its own internal `screen` state, not react-router).
+- Keep existing GOLD active styling.
 
-### 1. `src/data/library/presidents.ts`
+### 2. Demo Learn tab — add Civipedia section
+**File:** `src/demo/screens/LearnScreen.tsx`
+- Keep the existing "Civic literacy in 5 minutes" header, daily streak banner, and guide list exactly as-is.
+- Below the guide list, add a new section:
+  - Section header: "Civipedia — American Democracy Reference"
+  - Grid of 6 cards (Founding Documents, Government Structure, Presidents, Policy Center, U.S. Timeline, Government Directory) — same data array used in `LibraryHome.tsx`.
+  - Each card is a link to its `/library/...` route (uses `<a href>` since DemoApp lives inside the React Router but Learn screen is purely visual; `<a>` is safest and matches Feed pattern).
 
-Expand the existing types and populate:
+### 3. Demo bottom nav — add Feed tab
+**Files:** `src/demo/DemoContext.tsx`, `src/demo/TabBar.tsx`, `src/demo/DemoApp.tsx`
+- Extend `DemoTab` union with `"feed"`.
+- Add tab in `TabBar` between "News" and "Learn" (or first position — see open question): `{ id: "feed", label: "Feed", icon: MessagesSquare }`.
+- In `DemoApp.tsx`, when `tab === "feed"`, render the `FeedApp` component (`src/feed/FeedApp.tsx`) inside the screen area so the social feed appears in the demo phone shell.
 
-- `PRESIDENTS` — all 47 presidents (Washington → Trump #47), each: `{ number, name, party, termStart, termEnd, vicePresident, birthYear, deathYear, homeState, notableFor }`
-- `CURRENT_CABINET` — ~24 current Trump-2 cabinet positions (Sec. State, Treasury, Defense, AG, Interior, Agriculture, Commerce, Labor, HHS, HUD, Transportation, Energy, Education, VA, DHS + Cabinet-rank: WH Chief of Staff, USTR, DNI, EPA, OMB, SBA, UN Ambassador, CEA Chair)
-- `SUPREME_COURT_JUSTICES` — all 9 current justices (Roberts CJ, Thomas, Alito, Sotomayor, Kagan, Gorsuch, Kavanaugh, Barrett, Jackson) with appointer + year
+---
 
-### 2. `src/data/library/foundingDocuments.ts`
+## Files modified
 
-Replace `unknown[]` with a typed `FoundingDocument` interface and ~6 entries:
+- `src/feed/components/Shell.tsx` — add Civipedia tab
+- `src/demo/DemoContext.tsx` — add `"feed"` to DemoTab type
+- `src/demo/TabBar.tsx` — add Feed tab entry
+- `src/demo/DemoApp.tsx` — render FeedApp when feed tab active
+- `src/demo/screens/LearnScreen.tsx` — append Civipedia section below guides
 
-- Declaration of Independence (1776)
-- Articles of Confederation (1781)
-- U.S. Constitution (1787)
-- Bill of Rights (1791)
-- Federalist Papers (1787–88)
-- Emancipation Proclamation (1863)
+No new files, no route changes, no data changes.
 
-Each: `{ id, title, year, author, summary (2–3 sentences), significance, sourceUrl (archives.gov) }`
+---
 
-### 3. `src/data/library/usHistory.ts`
+## Open question
 
-Typed `HistoryEvent` interface with ~40 milestone events spanning 1607–2025 in five eras:
-
-- Colonial & Founding (1607–1789): Jamestown, Mayflower Compact, French & Indian War, Declaration, Constitution
-- Early Republic & Expansion (1790–1860): Louisiana Purchase, War of 1812, Monroe Doctrine, Trail of Tears, Mexican-American War
-- Civil War & Reconstruction (1861–1877)
-- Industrial, Progressive, World Wars (1878–1945): transcontinental railroad, women's suffrage, Great Depression, Pearl Harbor, D-Day
-- Modern era (1946–2025): Cold War milestones, Civil Rights Act, moon landing, 9/11, 2008 crisis, COVID
-
-Each: `{ year, title, era, summary, significance }`
-
-### 4. `src/data/library/policies.ts`
-
-Typed `Policy` interface with ~20 landmark federal laws:
-Social Security Act (1935), GI Bill (1944), Civil Rights Act (1964), Voting Rights Act (1965), Medicare/Medicaid (1965), Clean Air Act (1970), Title IX (1972), Endangered Species Act (1973), ADA (1990), Patriot Act (2001), No Child Left Behind (2002), Dodd-Frank (2010), ACA (2010), CARES Act (2020), Infrastructure Act (2021), CHIPS Act (2022), Inflation Reduction Act (2022).
-
-Each: `{ id, title, year, signedBy, category (civil-rights | healthcare | economic | environment | security | education), summary, sourceUrl }`
-
-## Files NOT changing
-
-- No page components edited — they already render whatever the data files export, and the richer shapes are additive.
-- No routes, no edge functions, no styling.
-
-## After implementation
-
-You can edit any field directly in the four data files. If a richer field (e.g. `imageUrl`, `fullText`) is needed later, just extend the interface — pages will pick it up.
-
-## Open questions
-
-1. Scope check: ~47 presidents + ~24 cabinet + 9 justices + 6 documents + 40 timeline events + 20 policies. Want me to go bigger (e.g. all 100+ landmark laws), smaller, or this size?
-2. For the cabinet, should I default to the **current administration (Trump #47, 2025–)** or leave cabinet empty and let you fill in?
-
-- When using the WHite House data, do not use any suggestive language that my hyperbolize, overexaggerate, declare falsehoods, or mislead. Use unbiased data and facts. The same goes for the other sources.
-- &nbsp;
+Should the new Demo "Feed" tab replace one of the existing tabs (Discover/Votes/News/Learn/You — 5 tabs already), or become a 6th tab? A 6th tab makes the bar tight on mobile. Default plan: **6 tabs**, but I can swap to replacing "News" if you'd prefer.
