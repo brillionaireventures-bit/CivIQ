@@ -1,8 +1,9 @@
-import { Compass, Vote, Newspaper, GraduationCap, User, MessagesSquare } from "lucide-react";
+import { Compass, Vote, Newspaper, GraduationCap, User, MessagesSquare, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DemoTab, useDemo } from "./DemoContext";
 
 const tabs: { id: DemoTab; label: string; icon: typeof Compass }[] = [
+  { id: "home", label: "Home", icon: Home },
   { id: "feed", label: "Feed", icon: MessagesSquare },
   { id: "discover", label: "Discover", icon: Compass },
   { id: "track", label: "Votes", icon: Vote },
