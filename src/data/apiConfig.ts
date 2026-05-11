@@ -24,8 +24,8 @@ interface InvokeOptions {
 }
 
 async function callCongress<T = unknown>(
-  endpoint: Endpoint,
-  opts: InvokeOptions = {},
+  endpoint: Endpoint | string,
+  opts: InvokeOptions & { session?: number | string; voteNumber?: number | string } = {},
 ): Promise<T> {
   const params = new URLSearchParams({ endpoint });
   if (opts.memberId) params.set("memberId", opts.memberId);
@@ -33,6 +33,8 @@ async function callCongress<T = unknown>(
   if (opts.congress) params.set("congress", String(opts.congress));
   if (opts.billType) params.set("billType", String(opts.billType));
   if (opts.billNumber) params.set("billNumber", String(opts.billNumber));
+  if (opts.session) params.set("session", String(opts.session));
+  if (opts.voteNumber) params.set("voteNumber", String(opts.voteNumber));
 
   const { data, error } = await supabase.functions.invoke(
     `${API_CONFIG.EDGE_FUNCTION}?${params.toString()}`,
