@@ -1,67 +1,72 @@
-## Summary
-Add a **CivIQ Library** section: 7 new routes, 5 page components + 2 I'll author from spec (Government Structure, Government Directory), 4 data files, a Federal Register edge function, and a live "Recent Executive Orders" panel inside the Policy Center.
+## Goal
 
-I'll wait for you to paste the data + page contents in step 3/4 — for now I'll scaffold the files with `// TODO: paste content here` placeholders so the routes don't 404 on first load.
+Replace the four `// TODO: paste content here` stubs in `src/data/library/` with reasonable, editable default datasets. Pages already consume these exports (`PRESIDENTS`, `CURRENT_CABINET`, `SUPREME_COURT_JUSTICES`, `FOUNDING_DOCUMENTS`, `US_HISTORY_EVENTS`, `POLICIES`), so I'll keep the existing export names and flesh out the shapes.
 
-## Files to be created
+## Sources
 
-### Pages (7)
-- `src/pages/library/LibraryHome.tsx` — placeholder, awaiting your content
-- `src/pages/library/FoundingDocuments.tsx` — placeholder
-- `src/pages/library/PresidentsPage.tsx` — placeholder
-- `src/pages/library/PolicyCenter.tsx` — placeholder + live EO section (step 8)
-- `src/pages/library/Timeline.tsx` — placeholder
-- `src/pages/library/GovernmentStructure.tsx` — **fully built from your spec** (3 branches, checks & balances grid, "How a bill becomes a law" steps)
-- `src/pages/library/GovernmentDirectory.tsx` — **fully built from your spec**, importing `CURRENT_CABINET` and `SUPREME_COURT_JUSTICES` from `presidents.ts` plus the Congressional leadership / independent agency static lists you provided
+- **Presidents & Cabinet:** whitehouse.gov, Library of Congress "Presidents of the United States" guide
+- **Supreme Court:** supremecourt.gov
+- **Founding Documents:** archives.gov (National Archives)
+- **Timeline:** Library of Congress "Today in History," history.com
+- **Policies:** congress.gov, govtrack.us, federalregister.gov for landmark legislation
 
-### Data (4)
-- `src/data/library/foundingDocuments.ts` — placeholder export
-- `src/data/library/presidents.ts` — placeholder, plus stub exports `CURRENT_CABINET = []` and `SUPREME_COURT_JUSTICES = []` so `GovernmentDirectory.tsx` compiles before you paste the real data
-- `src/data/library/usHistory.ts` — placeholder
-- `src/data/library/policies.ts` — placeholder
+All entries will be conservative, fact-checked summaries with `sourceUrl` fields so you can verify and edit.
 
-### Edge function
-- `supabase/functions/federal-register-api/index.ts` — proxies `https://www.federalregister.gov/api/v1/documents.json` with whitelisted `op` values: `executive-orders`, `recent-rules`, `search`. No API key. CORS enabled.
+## Files to modify
 
-## Files to be modified
+### 1. `src/data/library/presidents.ts`
 
-- `src/App.tsx` — register the 7 `/library/*` routes above the catch-all `*`.
-- `src/data/apiConfig.ts` — add `fetchRecentExecutiveOrders()` calling the new edge function.
+Expand the existing types and populate:
 
-## ⚠️ Two things in your spec I need to flag
+- `PRESIDENTS` — all 47 presidents (Washington → Trump #47), each: `{ number, name, party, termStart, termEnd, vicePresident, birthYear, deathYear, homeState, notableFor }`
+- `CURRENT_CABINET` — ~24 current Trump-2 cabinet positions (Sec. State, Treasury, Defense, AG, Interior, Agriculture, Commerce, Labor, HHS, HUD, Transportation, Energy, Education, VA, DHS + Cabinet-rank: WH Chief of Staff, USTR, DNI, EPA, OMB, SBA, UN Ambassador, CEA Chair)
+- `SUPREME_COURT_JUSTICES` — all 9 current justices (Roberts CJ, Thomas, Alito, Sotomayor, Kagan, Gorsuch, Kavanaugh, Barrett, Jackson) with appointer + year
 
-### 1. The "bottom navigation bar" doesn't exist where you think
-There is **no global bottom nav** on the site. There are two candidates:
+### 2. `src/data/library/foundingDocuments.ts`
 
-- **Marketing/site header** (`src/pages/Index.tsx`) — top-of-page links: Problem · Features · Traction · The Ask. No Learn, no Resources. This is the only nav visible on `/library` routes.
-- **Demo phone-frame TabBar** (`src/demo/TabBar.tsx`) — 5 tabs *inside the simulated phone preview*: Discover · Votes · News · Learn · You. There is **no "Resources" tab**, and these aren't router-based — they switch internal demo state, so a "Library" entry there cannot navigate to `/library` without rearchitecting the demo.
+Replace `unknown[]` with a typed `FoundingDocument` interface and ~6 entries:
 
-**My recommendation:** add a **"Library" link to the marketing site header nav** (next to "Problem/Features/etc.") so visitors on any `/library/*` page can find their way around. I'll skip the phone-frame TabBar entirely — adding a 6th tab there would break the layout and wouldn't navigate to `/library` anyway.
+- Declaration of Independence (1776)
+- Articles of Confederation (1781)
+- U.S. Constitution (1787)
+- Bill of Rights (1791)
+- Federalist Papers (1787–88)
+- Emancipation Proclamation (1863)
 
-If you actually want the phone-frame TabBar changed, tell me and I'll instead add a Library button there that opens `/library` in a new tab.
+Each: `{ id, title, year, author, summary (2–3 sentences), significance, sourceUrl (archives.gov) }`
 
-### 2. `Index.tsx` carries a copyright header
-That file is the marketing landing page (already has a `© 2026 Brillionaire Ventures` comment). Adding a nav link is a tiny edit, well within "no functional changes to existing screens."
+### 3. `src/data/library/usHistory.ts`
 
-## Step 8 detail — Live Executive Orders panel
-At the top of `PolicyCenter.tsx`:
+Typed `HistoryEvent` interface with ~40 milestone events spanning 1607–2025 in five eras:
 
-```text
-LIVE EXECUTIVE ORDERS                  Source: federalregister.gov
-┌─────────────────────────────────────────────────────────┐
-│ EO 14123 · Improving Federal Cybersecurity              │
-│ Signed Apr 28, 2026 · President Biden                   │
-│ [View on federalregister.gov ↗]                          │
-└─────────────────────────────────────────────────────────┘
-```
+- Colonial & Founding (1607–1789): Jamestown, Mayflower Compact, French & Indian War, Declaration, Constitution
+- Early Republic & Expansion (1790–1860): Louisiana Purchase, War of 1812, Monroe Doctrine, Trail of Tears, Mexican-American War
+- Civil War & Reconstruction (1861–1877)
+- Industrial, Progressive, World Wars (1878–1945): transcontinental railroad, women's suffrage, Great Depression, Pearl Harbor, D-Day
+- Modern era (1946–2025): Cold War milestones, Civil Rights Act, moon landing, 9/11, 2008 crisis, COVID
 
-- Loading spinner while fetching.
-- Error/empty state: "Couldn't load live executive orders — see the static archive below." (Static policy DB renders unchanged underneath.)
-- 5 most recent EOs, mapped from Federal Register's `executive_order_number`, `title`, `signing_date`, `president.name`, `html_url`.
+Each: `{ year, title, era, summary, significance }`
 
-## Out of scope
-- I won't invent the contents of `LibraryHome.tsx`, `FoundingDocuments.tsx`, `PresidentsPage.tsx`, `Timeline.tsx`, `PolicyCenter.tsx`, or any of the 4 data files. Placeholders only until you paste your content.
-- No changes to existing screens beyond the App.tsx route additions, the apiConfig.ts helper, and (if you approve recommendation #1) one nav link in `Index.tsx`.
+### 4. `src/data/library/policies.ts`
 
-## Open question
-Confirm the nav placement: **(a)** add "Library" link to the marketing site header (recommended), **(b)** add it to the demo phone-frame TabBar instead, or **(c)** skip nav entirely — users reach `/library` only by typing the URL?
+Typed `Policy` interface with ~20 landmark federal laws:
+Social Security Act (1935), GI Bill (1944), Civil Rights Act (1964), Voting Rights Act (1965), Medicare/Medicaid (1965), Clean Air Act (1970), Title IX (1972), Endangered Species Act (1973), ADA (1990), Patriot Act (2001), No Child Left Behind (2002), Dodd-Frank (2010), ACA (2010), CARES Act (2020), Infrastructure Act (2021), CHIPS Act (2022), Inflation Reduction Act (2022).
+
+Each: `{ id, title, year, signedBy, category (civil-rights | healthcare | economic | environment | security | education), summary, sourceUrl }`
+
+## Files NOT changing
+
+- No page components edited — they already render whatever the data files export, and the richer shapes are additive.
+- No routes, no edge functions, no styling.
+
+## After implementation
+
+You can edit any field directly in the four data files. If a richer field (e.g. `imageUrl`, `fullText`) is needed later, just extend the interface — pages will pick it up.
+
+## Open questions
+
+1. Scope check: ~47 presidents + ~24 cabinet + 9 justices + 6 documents + 40 timeline events + 20 policies. Want me to go bigger (e.g. all 100+ landmark laws), smaller, or this size?
+2. For the cabinet, should I default to the **current administration (Trump #47, 2025–)** or leave cabinet empty and let you fill in?
+
+- When using the WHite House data, do not use any suggestive language that my hyperbolize, overexaggerate, declare falsehoods, or mislead. Use unbiased data and facts. The same goes for the other sources.
+- &nbsp;
