@@ -1,32 +1,8 @@
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
-interface GeocodioLegislator {
-  type?: string; // "representative" | "senator"
-  bio?: { first_name?: string; last_name?: string; party?: string };
-  contact?: { url?: string; phone?: string; contact_form?: string };
-  references?: { bioguide_id?: string };
-}
-interface GeocodioCD {
-  name?: string;
-  district_number?: number;
-  current_legislators?: GeocodioLegislator[];
-}
-interface GeocodioStateDistrict {
-  name?: string;
-  district_number?: string | number;
-  current_legislators?: GeocodioLegislator[];
-}
-interface GeocodioFields {
-  congressional_districts?: GeocodioCD[];
-  state_legislative_districts?: {
-    house?: GeocodioStateDistrict[];
-    senate?: GeocodioStateDistrict[];
-  };
-}
-interface GeocodioResult {
-  address_components?: { state?: string };
-  fields?: GeocodioFields;
-}
+// Free stack:
+// 1. U.S. Census Geocoder (no key) -> lat/lng + Congressional District
+// 2. @unitedstates/congress-legislators (public JSON) -> legislator details
 
 interface CivicOfficial {
   name: string;
@@ -44,38 +20,148 @@ interface CivicOffice {
   officialIndices: number[];
 }
 
+interface Legislator {
+  id?: { bioguide?: string };
+  name?: { official_full?: string; first?: string; last?: string };
+  bio?: { gender?: string };
+  terms?: Array<{
+    type: "sen" | "rep";
+    start: string;
+    end: string;
+    state: string;
+    district?: number;
+    party?: string;
+    url?: string;
+    phone?: string;
+    contact_form?: string;
+  }>;
+}
+
+let legislatorsCache: Legislator[] | null = null;
+let legislatorsCacheAt = 0;
+const CACHE_MS = 6 * 60 * 60 * 1000; // 6h
+
+async function getLegislators(): Promise<Legislator[]> {
+  if (legislatorsCache && Date.now() - legislatorsCacheAt < CACHE_MS) return legislatorsCache;
+  const r = await fetch("https://unitedstates.github.io/congress-legislators/legislators-current.json");
+  if (!r.ok) throw new Error(`legislators fetch failed: ${r.status}`);
+  legislatorsCache = await r.json() as Legislator[];
+  legislatorsCacheAt = Date.now();
+  return legislatorsCache;
+}
+
 function partyFull(p?: string): string | undefined {
-  const s = (p ?? "").toLowerCase();
+  if (!p) return undefined;
+  const s = p.toLowerCase();
   if (s.startsWith("d")) return "Democratic Party";
   if (s.startsWith("r")) return "Republican Party";
   if (s.startsWith("i")) return "Independent";
-  return p || undefined;
+  return p;
 }
 
-function legislatorToOfficial(l: GeocodioLegislator): CivicOfficial {
-  const name = `${l.bio?.first_name ?? ""} ${l.bio?.last_name ?? ""}`.trim() || "Unknown";
+function legislatorToOfficial(l: Legislator, term: NonNullable<Legislator["terms"]>[number]): CivicOfficial {
+  const name = l.name?.official_full || `${l.name?.first ?? ""} ${l.name?.last ?? ""}`.trim() || "Unknown";
   const urls: string[] = [];
-  if (l.contact?.url) urls.push(l.contact.url);
-  if (l.contact?.contact_form) urls.push(l.contact.contact_form);
+  if (term.url) urls.push(term.url);
+  if (term.contact_form) urls.push(term.contact_form);
+  const bioguide = l.id?.bioguide;
   return {
     name,
-    party: partyFull(l.bio?.party),
-    phones: l.contact?.phone ? [l.contact.phone] : [],
+    party: partyFull(term.party),
+    phones: term.phone ? [term.phone] : [],
     urls,
+    photoUrl: bioguide
+      ? `https://unitedstates.github.io/images/congress/225x275/${bioguide}.jpg`
+      : undefined,
     channels: [],
   };
+}
+
+interface CensusGeoResult {
+  result?: {
+    addressMatches?: Array<{
+      coordinates?: { x: number; y: number };
+      addressComponents?: { state?: string; zip?: string };
+      matchedAddress?: string;
+      geographies?: Record<string, Array<Record<string, unknown>>>;
+    }>;
+  };
+}
+
+function extractDistrict(geos: Record<string, Array<Record<string, unknown>>>): number | null {
+  for (const key of Object.keys(geos)) {
+    if (/Congressional Districts/i.test(key)) {
+      const entry = geos[key]?.[0];
+      if (!entry) continue;
+      const cd = (entry["BASENAME"] ?? entry["CD119"] ?? entry["CD118"] ?? entry["CD"]) as string | number | undefined;
+      if (cd !== undefined && cd !== null) {
+        const n = Number(cd);
+        if (!Number.isNaN(n)) return n;
+      }
+    }
+  }
+  return null;
+}
+
+async function censusByCoords(lon: number, lat: number): Promise<{ state: string; district: number | null } | null> {
+  const u = new URL("https://geocoding.geo.census.gov/geocoder/geographies/coordinates");
+  u.searchParams.set("x", String(lon));
+  u.searchParams.set("y", String(lat));
+  u.searchParams.set("benchmark", "Public_AR_Current");
+  u.searchParams.set("vintage", "Current_Current");
+  u.searchParams.set("layers", "all");
+  u.searchParams.set("format", "json");
+  // Census API can flake — retry a couple of times
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch(u.toString());
+    if (r.ok) {
+      const j = await r.json() as { result?: { geographies?: Record<string, Array<Record<string, unknown>>> } };
+      const geos = j.result?.geographies;
+      if (geos) {
+        const states = geos["States"]?.[0];
+        const stusab = (states?.["STUSAB"] ?? states?.["BASENAME"]) as string | undefined;
+        return { state: (stusab ?? "").toUpperCase(), district: extractDistrict(geos) };
+      }
+    }
+    await new Promise((res) => setTimeout(res, 500));
+  }
+  return null;
+}
+
+async function geocodeAddress(address: string): Promise<{ state: string; district: number | null } | null> {
+  const u = new URL("https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress");
+  u.searchParams.set("address", address);
+  u.searchParams.set("benchmark", "Public_AR_Current");
+  u.searchParams.set("vintage", "Current_Current");
+  u.searchParams.set("layers", "all");
+  u.searchParams.set("format", "json");
+
+  const r = await fetch(u.toString());
+  if (!r.ok) return null;
+  const j = await r.json() as CensusGeoResult;
+  const m = j.result?.addressMatches?.[0];
+  if (!m) return null;
+  const state = (m.addressComponents?.state ?? "").toUpperCase();
+  return { state, district: extractDistrict(m.geographies ?? {}) };
+}
+
+async function zipLookup(zip: string): Promise<{ state: string; district: number | null } | null> {
+  // Zippopotam.us is free, no key
+  const r = await fetch(`https://api.zippopotam.us/us/${zip}`);
+  if (!r.ok) return null;
+  const j = await r.json() as { places?: Array<{ latitude: string; longitude: string; "state abbreviation": string }> };
+  const place = j.places?.[0];
+  if (!place) return null;
+  const lat = Number(place.latitude);
+  const lon = Number(place.longitude);
+  const state = place["state abbreviation"].toUpperCase();
+  const fromCensus = await censusByCoords(lon, lat);
+  return { state, district: fromCensus?.district ?? null };
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const key = Deno.env.get("GEOCODIO_KEY");
-    if (!key) {
-      return new Response(JSON.stringify({ error: "GEOCODIO_KEY not configured" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
     const url = new URL(req.url);
     const address = (url.searchParams.get("address") ?? "").trim();
     if (!address || address.length > 200) {
@@ -84,81 +170,64 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const target = `https://api.geocod.io/v1.7/geocode?q=${encodeURIComponent(address)}&fields=cd,stateleg&api_key=${key}`;
-    const r = await fetch(target);
-    if (!r.ok) {
-      const errText = await r.text();
-      console.error("geocodio error", r.status, errText);
-      return new Response(JSON.stringify({ error: "Geocodio request failed", status: r.status, detail: errText.slice(0, 500) }), {
-        status: r.status,
+
+    // ZIP-only inputs go straight to the ZIP path; otherwise try the address geocoder first
+    const isZip = /^\d{5}$/.test(address);
+    let geo = isZip ? await zipLookup(address) : await geocodeAddress(address);
+    if (!geo) geo = isZip ? await geocodeAddress(address) : await zipLookup(address);
+    if (!geo || !geo.state) {
+      return new Response(JSON.stringify({ error: "Could not geocode address" }), {
+        status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const json = await r.json() as { results?: GeocodioResult[] };
-    const result = json.results?.[0];
-    const fields = result?.fields ?? {};
-    const stateAbbr = (result?.address_components?.state ?? "").toLowerCase();
+
+    const legislators = await getLegislators();
+    const stateAbbr = geo.state.toUpperCase();
+    const stateLower = stateAbbr.toLowerCase();
 
     const officials: CivicOfficial[] = [];
     const offices: CivicOffice[] = [];
 
-    const pushOffice = (
-      legislators: GeocodioLegislator[] | undefined,
-      mkOffice: (l: GeocodioLegislator) => Omit<CivicOffice, "officialIndices">,
-    ) => {
-      (legislators ?? []).forEach((l) => {
+    // Find current senators for this state
+    for (const l of legislators) {
+      const term = l.terms?.[l.terms.length - 1];
+      if (!term) continue;
+      if (term.type === "sen" && term.state.toUpperCase() === stateAbbr) {
         const idx = officials.length;
-        officials.push(legislatorToOfficial(l));
-        offices.push({ ...mkOffice(l), officialIndices: [idx] });
-      });
-    };
-
-    // Federal: congressional districts
-    (fields.congressional_districts ?? []).forEach((cd) => {
-      const dist = cd.district_number;
-      (cd.current_legislators ?? []).forEach((l) => {
-        const isSen = l.type === "senator";
-        const idx = officials.length;
-        officials.push(legislatorToOfficial(l));
+        officials.push(legislatorToOfficial(l, term));
         offices.push({
-          name: isSen
-            ? `U.S. Senator — ${stateAbbr.toUpperCase()}`
-            : `U.S. House Representative — ${stateAbbr.toUpperCase()}-${dist ?? "?"}`,
-          divisionId: isSen
-            ? `ocd-division/country:us/state:${stateAbbr}`
-            : `ocd-division/country:us/state:${stateAbbr}/cd:${dist ?? ""}`,
+          name: `U.S. Senator — ${stateAbbr}`,
+          divisionId: `ocd-division/country:us/state:${stateLower}`,
           levels: ["country"],
-          roles: [isSen ? "legislatorUpperBody" : "legislatorLowerBody"],
+          roles: ["legislatorUpperBody"],
           officialIndices: [idx],
         });
-      });
-    });
+      }
+    }
 
-    // State senate
-    pushOffice(
-      (fields.state_legislative_districts?.senate ?? []).flatMap((d) =>
-        (d.current_legislators ?? []).map((l) => ({ ...l, _district: d.district_number })),
-      ) as GeocodioLegislator[],
-      (l) => ({
-        name: `State Senator — ${stateAbbr.toUpperCase()}-${(l as GeocodioLegislator & { _district?: string | number })._district ?? "?"}`,
-        divisionId: `ocd-division/country:us/state:${stateAbbr}/sldu:${(l as GeocodioLegislator & { _district?: string | number })._district ?? ""}`,
-        levels: ["administrativeArea1"],
-        roles: ["legislatorUpperBody"],
-      }),
-    );
-
-    // State house
-    pushOffice(
-      (fields.state_legislative_districts?.house ?? []).flatMap((d) =>
-        (d.current_legislators ?? []).map((l) => ({ ...l, _district: d.district_number })),
-      ) as GeocodioLegislator[],
-      (l) => ({
-        name: `State Representative — ${stateAbbr.toUpperCase()}-${(l as GeocodioLegislator & { _district?: string | number })._district ?? "?"}`,
-        divisionId: `ocd-division/country:us/state:${stateAbbr}/sldl:${(l as GeocodioLegislator & { _district?: string | number })._district ?? ""}`,
-        levels: ["administrativeArea1"],
-        roles: ["legislatorLowerBody"],
-      }),
-    );
+    // Find House rep for this district
+    if (geo.district !== null) {
+      for (const l of legislators) {
+        const term = l.terms?.[l.terms.length - 1];
+        if (!term) continue;
+        if (
+          term.type === "rep" &&
+          term.state.toUpperCase() === stateAbbr &&
+          Number(term.district) === Number(geo.district)
+        ) {
+          const idx = officials.length;
+          officials.push(legislatorToOfficial(l, term));
+          offices.push({
+            name: `U.S. House Representative — ${stateAbbr}-${geo.district}`,
+            divisionId: `ocd-division/country:us/state:${stateLower}/cd:${geo.district}`,
+            levels: ["country"],
+            roles: ["legislatorLowerBody"],
+            officialIndices: [idx],
+          });
+        }
+      }
+    }
 
     return new Response(JSON.stringify({ offices, officials }), {
       status: 200,
