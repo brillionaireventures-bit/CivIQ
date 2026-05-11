@@ -124,6 +124,7 @@ const Index = () => {
             <a href="#features" className="text-muted-foreground hover:text-foreground">Features</a>
             <a href="#traction" className="text-muted-foreground hover:text-foreground">Traction</a>
             <a href="#ask" className="text-muted-foreground hover:text-foreground">The Ask</a>
+            <Link to="/library" className="text-muted-foreground hover:text-foreground">Library</Link>
           </nav>
           <Link
             to="/demo"
