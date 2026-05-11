@@ -532,3 +532,209 @@ export async function fetchPoliticalNews(): Promise<NewsArticle[]> {
     return [];
   }
 }
+
+// ─────────────────────────────────────────────────────────────
+// Recent votes for a member — Congress.gov primary, LegisCan fallback
+// ─────────────────────────────────────────────────────────────
+export interface VoteRecord {
+  billNumber: string;
+  billUrl?: string;
+  voteDate: string;
+  question: string;
+  result: string;
+  memberPosition: "Yea" | "Nay" | "Present" | "Not Voting" | string;
+  source: "congress.gov" | "legiscan";
+}
+
+interface HouseVoteListItem {
+  congress: number;
+  legislationNumber?: string;
+  legislationType?: string;
+  legislationUrl?: string;
+  result?: string;
+  rollCallNumber: number;
+  sessionNumber: number;
+  startDate?: string;
+  voteType?: string;
+}
+
+interface HouseVoteMembersResponse {
+  houseRollCallVoteMemberVotes?: {
+    results?: Array<{ bioguideID?: string; voteCast?: string }>;
+  };
+  senateRollCallVoteMemberVotes?: {
+    results?: Array<{ bioguideID?: string; voteCast?: string }>;
+  };
+}
+
+const CURRENT_CONGRESS = 119;
+
+async function fetchVotesFromCongressGov(
+  bioguideId: string,
+  chamber: "House" | "Senate",
+  limit: number,
+): Promise<VoteRecord[]> {
+  const endpoint = chamber === "House" ? "house-votes" : "senate-votes";
+  const memberEndpoint = chamber === "House" ? "house-vote-members" : "senate-vote-members";
+  const list = await callCongress<{ houseRollCallVotes?: HouseVoteListItem[]; senateRollCallVotes?: HouseVoteListItem[] }>(
+    endpoint,
+    { congress: CURRENT_CONGRESS, limit: 25 },
+  );
+  const votes = list.houseRollCallVotes ?? list.senateRollCallVotes ?? [];
+  // Sort by date desc to ensure most recent
+  votes.sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""));
+  const out: VoteRecord[] = [];
+  for (const v of votes) {
+    if (out.length >= limit) break;
+    try {
+      const members = await callCongress<HouseVoteMembersResponse>(memberEndpoint, {
+        congress: v.congress,
+        session: v.sessionNumber,
+        voteNumber: v.rollCallNumber,
+      });
+      const results =
+        members.houseRollCallVoteMemberVotes?.results ??
+        members.senateRollCallVoteMemberVotes?.results ??
+        [];
+      const me = results.find(
+        (r) => (r.bioguideID ?? "").toUpperCase() === bioguideId.toUpperCase(),
+      );
+      if (!me?.voteCast) continue;
+      out.push({
+        billNumber:
+          v.legislationType && v.legislationNumber
+            ? `${v.legislationType} ${v.legislationNumber}`
+            : `Roll Call ${v.rollCallNumber}`,
+        billUrl: v.legislationUrl,
+        voteDate: (v.startDate ?? "").slice(0, 10),
+        question: v.voteType ?? "Floor vote",
+        result: v.result ?? "—",
+        memberPosition: me.voteCast,
+        source: "congress.gov",
+      });
+    } catch (err) {
+      console.error("vote-members fetch error:", err);
+    }
+  }
+  return out;
+}
+
+interface LegiScanRollCall {
+  roll_call_id: number;
+  bill_id: number;
+  date: string;
+  desc: string;
+  yea: number;
+  nay: number;
+  passed: number;
+  votes?: Array<{ people_id: number; vote_text: string }>;
+}
+
+interface LegiScanPerson {
+  people_id: number;
+  name?: string;
+  first_name?: string;
+  last_name?: string;
+  role?: string;
+  district?: string;
+  party?: string;
+}
+
+async function fetchVotesFromLegiScan(
+  memberName: string,
+  state: string,
+  chamber: "House" | "Senate",
+  limit: number,
+): Promise<VoteRecord[]> {
+  try {
+    // 1. Get current US Congress session list
+    const sessionListRes = await supabase.functions.invoke(
+      `legiscan-api?op=getSessionList&state=US`,
+      { method: "GET" },
+    );
+    if (sessionListRes.error) throw sessionListRes.error;
+    const sessions = (sessionListRes.data as { sessions?: Array<{ session_id: number; year_end: number }> })
+      .sessions ?? [];
+    if (sessions.length === 0) return [];
+    const latestSession = sessions.sort((a, b) => b.year_end - a.year_end)[0];
+
+    // 2. Get people in that session, find ours
+    const peopleRes = await supabase.functions.invoke(
+      `legiscan-api?op=getSessionPeople&sessionId=${latestSession.session_id}`,
+      { method: "GET" },
+    );
+    if (peopleRes.error) throw peopleRes.error;
+    const people = (peopleRes.data as { sessionpeople?: { people?: LegiScanPerson[] } })
+      .sessionpeople?.people ?? [];
+    const lastName = memberName.split(" ").slice(-1)[0].toLowerCase();
+    const wantedRole = chamber === "Senate" ? "sen" : "rep";
+    const person = people.find((p) => {
+      const role = (p.role ?? "").toLowerCase();
+      const name = (p.name ?? `${p.first_name ?? ""} ${p.last_name ?? ""}`).toLowerCase();
+      return role.startsWith(wantedRole) && name.includes(lastName);
+    });
+    if (!person) return [];
+
+    // 3. Get recent bills, find ones with roll calls, fetch & match member
+    const bills = await fetchLegiScanMasterList("US");
+    const out: VoteRecord[] = [];
+    for (const b of bills.slice(0, 30)) {
+      if (out.length >= limit) break;
+      const billRes = await supabase.functions.invoke(
+        `legiscan-api?op=getBill&id=${b.bill_id}`,
+        { method: "GET" },
+      );
+      if (billRes.error) continue;
+      const billData = (billRes.data as { bill?: { votes?: Array<{ roll_call_id: number }> } }).bill;
+      const rollCalls = billData?.votes ?? [];
+      for (const rc of rollCalls) {
+        if (out.length >= limit) break;
+        const rcData = (await fetchRollCall(rc.roll_call_id)) as LegiScanRollCall | null;
+        if (!rcData?.votes) continue;
+        const myVote = rcData.votes.find((v) => v.people_id === person.people_id);
+        if (!myVote) continue;
+        out.push({
+          billNumber: b.number,
+          billUrl: b.url,
+          voteDate: rcData.date,
+          question: rcData.desc,
+          result: rcData.passed === 1 ? "Passed" : "Failed",
+          memberPosition: myVote.vote_text,
+          source: "legiscan",
+        });
+      }
+    }
+    return out;
+  } catch (err) {
+    console.error("fetchVotesFromLegiScan error:", err);
+    return [];
+  }
+}
+
+export async function fetchRecentVotesForMember(
+  bioguideId: string,
+  chamber: "House" | "Senate",
+  memberName: string,
+  state: string,
+  limit = 10,
+): Promise<VoteRecord[]> {
+  const cacheKey = `votes:${bioguideId}:v1`;
+  const cached = cacheGet<VoteRecord[]>(cacheKey);
+  if (cached && cached.length > 0) return cached;
+
+  let votes: VoteRecord[] = [];
+  try {
+    votes = await fetchVotesFromCongressGov(bioguideId, chamber, limit);
+  } catch (err) {
+    console.error("Congress.gov votes failed:", err);
+  }
+
+  if (votes.length < 3) {
+    console.info(`Falling back to LegisCan for ${bioguideId} (got ${votes.length} from Congress.gov)`);
+    const fallback = await fetchVotesFromLegiScan(memberName, state, chamber, limit);
+    if (fallback.length > votes.length) votes = fallback;
+  }
+
+  if (votes.length > 0) cacheSet(cacheKey, votes, 60 * 60 * 1000); // 1h
+  return votes;
+}
