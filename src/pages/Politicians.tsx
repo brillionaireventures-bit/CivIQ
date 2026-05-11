@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Loader2, ChevronRight, ArrowLeft } from "lucide-react";
+import { Loader2, ChevronRight, ArrowLeft, Search } from "lucide-react";
 import {
-  fetchMembers,
+  fetchAllMembers,
+  fetchRepresentativesByZip,
   partyCode,
   deriveChamber,
   PARTY_HEX,
   type CongressMember,
+  type CivicOfficial,
+  type CivicOffice,
 } from "@/data/apiConfig";
 
 type PartyFilter = "All" | "D" | "R" | "I";
@@ -20,11 +23,17 @@ export default function Politicians() {
   const [error, setError] = useState<string | null>(null);
   const [party, setParty] = useState<PartyFilter>("All");
   const [chamber, setChamber] = useState<ChamberFilter>("All");
+  const [q, setQ] = useState("");
+
+  const [zipReps, setZipReps] = useState<{ office: CivicOffice; official: CivicOfficial }[]>([]);
+  const [zipLoading, setZipLoading] = useState(false);
+  const [zipError, setZipError] = useState<string | null>(null);
+  const [zipQueried, setZipQueried] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    fetchMembers(250)
+    fetchAllMembers()
       .then((data) => {
         if (cancelled) return;
         if (!data.length) setError("No members returned.");
@@ -37,15 +46,45 @@ export default function Politicians() {
     };
   }, []);
 
+  const isZip = /^\d{5}$/.test(q.trim());
+
+  useEffect(() => {
+    if (!isZip) {
+      setZipReps([]);
+      setZipError(null);
+      setZipQueried(null);
+      return;
+    }
+    const zip = q.trim();
+    setZipLoading(true);
+    setZipError(null);
+    const t = setTimeout(async () => {
+      const result = await fetchRepresentativesByZip(zip);
+      setZipReps(result.federal);
+      setZipQueried(zip);
+      if (result.federal.length === 0) {
+        setZipError("Couldn't find reps for that ZIP — try another 5-digit U.S. ZIP.");
+      }
+      setZipLoading(false);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [q, isZip]);
+
+  const textQuery = !isZip ? q.trim().toLowerCase() : "";
+
   const filtered = useMemo(() => {
     return members.filter((m) => {
       const p = partyCode(m.partyName);
       const c = deriveChamber(m);
       if (party !== "All" && p !== party) return false;
       if (chamber !== "All" && c !== chamber) return false;
+      if (textQuery) {
+        const hay = `${m.name} ${m.state} ${m.partyName ?? ""}`.toLowerCase();
+        if (!hay.includes(textQuery)) return false;
+      }
       return true;
     });
-  }, [members, party, chamber]);
+  }, [members, party, chamber, textQuery]);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -65,6 +104,98 @@ export default function Politicians() {
       </header>
 
       <div className="mx-auto max-w-6xl px-5 py-5">
+        {/* Search */}
+        <div className="mb-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              inputMode="search"
+              placeholder="Enter ZIP code, name, state, or party…"
+              className="w-full rounded-xl border border-border bg-card py-2.5 pl-9 pr-3 text-sm outline-none focus:border-accent"
+            />
+          </div>
+        </div>
+
+        {/* ZIP block */}
+        {isZip && (
+          <section className="mb-6">
+            <p className="pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {zipLoading
+                ? `Looking up ZIP ${q.trim()}…`
+                : zipQueried
+                  ? `Your representatives for ZIP ${zipQueried}`
+                  : "Your representatives"}
+            </p>
+            {zipLoading && (
+              <div className="flex items-center justify-center py-6 text-muted-foreground">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…
+              </div>
+            )}
+            {!zipLoading && zipError && (
+              <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                {zipError}
+              </div>
+            )}
+            {!zipLoading && zipReps.length > 0 && (
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {zipReps.map(({ office, official }) => {
+                  const p = partyCode(official.party);
+                  const color = PARTY_HEX[p];
+                  const target = official.bioguideId
+                    ? `/politicians/${official.bioguideId}`
+                    : null;
+                  const card = (
+                    <div className="group flex h-full items-stretch overflow-hidden rounded-xl border border-border/60 bg-card transition hover:border-accent/60 hover:shadow-soft">
+                      <span
+                        aria-hidden
+                        className="w-1.5 shrink-0"
+                        style={{ backgroundColor: color }}
+                      />
+                      <div className="flex flex-1 items-center gap-3 p-3">
+                        <img
+                          src={official.photoUrl ?? "/placeholder.svg"}
+                          alt={official.name}
+                          width={48}
+                          height={48}
+                          loading="lazy"
+                          onError={(e) =>
+                            ((e.target as HTMLImageElement).src = "/placeholder.svg")
+                          }
+                          className="h-12 w-12 rounded-full object-cover ring-1 ring-border"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold leading-tight">
+                            {official.name}
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <span
+                              className="rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white"
+                              style={{ backgroundColor: color }}
+                            >
+                              {partyLabel[p]}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground">
+                              {office.name}
+                            </span>
+                          </div>
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground" />
+                      </div>
+                    </div>
+                  );
+                  return (
+                    <li key={`${office.divisionId}-${official.name}`}>
+                      {target ? <Link to={target}>{card}</Link> : card}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
+
         {/* Filters */}
         <div className="mb-5 flex flex-wrap items-center gap-3">
           <FilterRow<PartyFilter>
