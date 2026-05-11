@@ -34,6 +34,8 @@ Deno.serve(async (req) => {
     const memberId = url.searchParams.get("memberId");
     const limit = url.searchParams.get("limit") ?? "20";
     const congress = url.searchParams.get("congress");
+    const session = url.searchParams.get("session");
+    const voteNumber = url.searchParams.get("voteNumber");
     const billType = url.searchParams.get("billType");
     const billNumber = url.searchParams.get("billNumber");
 
