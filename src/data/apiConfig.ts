@@ -92,6 +92,68 @@ export async function fetchMembers(limit = 50): Promise<CongressMember[]> {
   }
 }
 
+// Full current Congress (~541 members) via the unitedstates/congress-legislators
+// public dataset — free, no key, no rate limit. Cached in localStorage for 24h.
+interface LegislatorsCurrentEntry {
+  id?: { bioguide?: string };
+  name?: { official_full?: string; first?: string; last?: string };
+  terms?: Array<{
+    type?: "sen" | "rep";
+    state?: string;
+    district?: number;
+    party?: string;
+    end?: string;
+  }>;
+}
+
+export async function fetchAllMembers(): Promise<CongressMember[]> {
+  const cacheKey = "members:all:v1";
+  const cached = cacheGet<CongressMember[]>(cacheKey);
+  if (cached && cached.length > 100) return cached;
+  try {
+    const r = await fetch(
+      "https://unitedstates.github.io/congress-legislators/legislators-current.json",
+    );
+    if (!r.ok) throw new Error(`legislators ${r.status}`);
+    const arr = (await r.json()) as LegislatorsCurrentEntry[];
+    const members: CongressMember[] = arr
+      .map((l) => {
+        const term = l.terms?.[l.terms.length - 1];
+        if (!term || !term.state || !term.type) return null;
+        const bio = l.id?.bioguide;
+        if (!bio) return null;
+        const name =
+          l.name?.official_full ||
+          `${l.name?.first ?? ""} ${l.name?.last ?? ""}`.trim() ||
+          "Unknown";
+        const party =
+          term.party === "Democrat"
+            ? "Democratic"
+            : term.party === "Republican"
+              ? "Republican"
+              : term.party ?? "Independent";
+        const chamber = term.type === "sen" ? "Senate" : "House";
+        return {
+          bioguideId: bio,
+          name,
+          state: term.state.toUpperCase(),
+          district: term.type === "rep" ? term.district : undefined,
+          partyName: party,
+          terms: { item: [{ chamber }] },
+          depiction: {
+            imageUrl: `https://unitedstates.github.io/images/congress/225x275/${bio}.jpg`,
+          },
+        } satisfies CongressMember;
+      })
+      .filter((m): m is CongressMember => m !== null);
+    cacheSet(cacheKey, members);
+    return members;
+  } catch (err) {
+    console.error("fetchAllMembers error:", err);
+    return [];
+  }
+}
+
 export async function fetchBills(limit = 20) {
   try {
     const data = await callCongress<{ bills?: unknown[] }>("bills", { limit });
@@ -230,6 +292,7 @@ export interface CivicOfficial {
   urls?: string[];
   photoUrl?: string;
   channels?: { type: string; id: string }[];
+  bioguideId?: string;
 }
 export interface CivicOffice {
   name: string;
