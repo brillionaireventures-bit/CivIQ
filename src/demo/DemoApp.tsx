@@ -5,11 +5,13 @@ import { TrackScreen } from "./screens/TrackScreen";
 import { NewsScreen } from "./screens/NewsScreen";
 import { LearnScreen } from "./screens/LearnScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
+import { FeedApp } from "@/feed/FeedApp";
 
 const ScreenSwitcher = () => {
   const { tab } = useDemo();
   return (
-    <div className="absolute inset-0 overflow-hidden">
+    <div className="absolute inset-0 overflow-hidden pb-14">
+      {tab === "feed" && <FeedApp />}
       {tab === "discover" && <DiscoverScreen />}
       {tab === "track" && <TrackScreen />}
       {tab === "news" && <NewsScreen />}

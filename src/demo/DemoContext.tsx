@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useContext, useMemo, useState } from "react";
 
-export type DemoTab = "discover" | "track" | "news" | "learn" | "profile";
+export type DemoTab = "feed" | "discover" | "track" | "news" | "learn" | "profile";
 
 export interface DemoState {
   tab: DemoTab;
