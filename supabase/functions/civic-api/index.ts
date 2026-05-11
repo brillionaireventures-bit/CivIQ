@@ -11,6 +11,7 @@ interface CivicOfficial {
   urls?: string[];
   photoUrl?: string;
   channels?: { type: string; id: string }[];
+  bioguideId?: string;
 }
 interface CivicOffice {
   name: string;
@@ -74,6 +75,7 @@ function legislatorToOfficial(l: Legislator, term: NonNullable<Legislator["terms
       ? `https://unitedstates.github.io/images/congress/225x275/${bioguide}.jpg`
       : undefined,
     channels: [],
+    bioguideId: bioguide,
   };
 }
 
