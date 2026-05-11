@@ -30,8 +30,10 @@ Deno.serve(async (req) => {
     const params = new URLSearchParams({ key, op });
     const state = url.searchParams.get("state");
     const id = url.searchParams.get("id");
+    const sessionId = url.searchParams.get("sessionId");
     if (state) params.set("state", state);
     if (id) params.set("id", id);
+    if (sessionId) params.set("id", sessionId); // legiscan uses 'id' for session_id too
     const target = `https://api.legiscan.com/?${params.toString()}`;
     const r = await fetch(target);
     const text = await r.text();
