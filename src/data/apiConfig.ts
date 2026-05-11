@@ -145,7 +145,7 @@ export async function fetchAllMembers(): Promise<CongressMember[]> {
           },
         } satisfies CongressMember;
       })
-      .filter((m): m is CongressMember => m !== null);
+      .filter((m): m is NonNullable<typeof m> => m !== null);
     cacheSet(cacheKey, members);
     return members;
   } catch (err) {
