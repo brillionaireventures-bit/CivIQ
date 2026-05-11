@@ -1,6 +1,13 @@
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
-const ALLOWED_OPS = new Set(["getMasterList", "getRollCall", "getBill"]);
+const ALLOWED_OPS = new Set([
+  "getMasterList",
+  "getRollCall",
+  "getBill",
+  "getSessionList",
+  "getSessionPeople",
+  "getPerson",
+]);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
