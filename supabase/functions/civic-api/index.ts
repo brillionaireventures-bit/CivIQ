@@ -171,11 +171,10 @@ Deno.serve(async (req) => {
       });
     }
 
-    let geo = await geocodeAddress(address);
-    // If only a ZIP was passed and no match, try the ZIP fallback explicitly
-    if (!geo && /^\d{5}$/.test(address)) {
-      geo = await zipToState(address);
-    }
+    // ZIP-only inputs go straight to the ZIP path; otherwise try the address geocoder first
+    const isZip = /^\d{5}$/.test(address);
+    let geo = isZip ? await zipLookup(address) : await geocodeAddress(address);
+    if (!geo) geo = isZip ? await geocodeAddress(address) : await zipLookup(address);
     if (!geo || !geo.state) {
       return new Response(JSON.stringify({ error: "Could not geocode address" }), {
         status: 404,
