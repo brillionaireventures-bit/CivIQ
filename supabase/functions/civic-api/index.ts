@@ -88,9 +88,47 @@ interface CensusGeoResult {
   };
 }
 
+function extractDistrict(geos: Record<string, Array<Record<string, unknown>>>): number | null {
+  for (const key of Object.keys(geos)) {
+    if (/Congressional Districts/i.test(key)) {
+      const entry = geos[key]?.[0];
+      if (!entry) continue;
+      const cd = (entry["BASENAME"] ?? entry["CD119"] ?? entry["CD118"] ?? entry["CD"]) as string | number | undefined;
+      if (cd !== undefined && cd !== null) {
+        const n = Number(cd);
+        if (!Number.isNaN(n)) return n;
+      }
+    }
+  }
+  return null;
+}
+
+async function censusByCoords(lon: number, lat: number): Promise<{ state: string; district: number | null } | null> {
+  const u = new URL("https://geocoding.geo.census.gov/geocoder/geographies/coordinates");
+  u.searchParams.set("x", String(lon));
+  u.searchParams.set("y", String(lat));
+  u.searchParams.set("benchmark", "Public_AR_Current");
+  u.searchParams.set("vintage", "Current_Current");
+  u.searchParams.set("layers", "all");
+  u.searchParams.set("format", "json");
+  // Census API can flake — retry a couple of times
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch(u.toString());
+    if (r.ok) {
+      const j = await r.json() as { result?: { geographies?: Record<string, Array<Record<string, unknown>>> } };
+      const geos = j.result?.geographies;
+      if (geos) {
+        const states = geos["States"]?.[0];
+        const stusab = (states?.["STUSAB"] ?? states?.["BASENAME"]) as string | undefined;
+        return { state: (stusab ?? "").toUpperCase(), district: extractDistrict(geos) };
+      }
+    }
+    await new Promise((res) => setTimeout(res, 500));
+  }
+  return null;
+}
+
 async function geocodeAddress(address: string): Promise<{ state: string; district: number | null } | null> {
-  // Use onelineaddress with Census 2020 Congressional Districts (118th Congress)
-  // layer name: "119th Congressional Districts" / "118th Congressional Districts"
   const u = new URL("https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress");
   u.searchParams.set("address", address);
   u.searchParams.set("benchmark", "Public_AR_Current");
@@ -104,26 +142,21 @@ async function geocodeAddress(address: string): Promise<{ state: string; distric
   const m = j.result?.addressMatches?.[0];
   if (!m) return null;
   const state = (m.addressComponents?.state ?? "").toUpperCase();
-  // Find a Congressional Districts layer
-  let district: number | null = null;
-  const geos = m.geographies ?? {};
-  for (const key of Object.keys(geos)) {
-    if (/Congressional Districts/i.test(key)) {
-      const entry = geos[key]?.[0];
-      const cd = (entry?.["BASENAME"] ?? entry?.["CD119"] ?? entry?.["CD118"] ?? entry?.["CD"]) as string | number | undefined;
-      if (cd !== undefined && cd !== null) {
-        const n = Number(cd);
-        if (!Number.isNaN(n)) district = n;
-      }
-      break;
-    }
-  }
-  return { state, district };
+  return { state, district: extractDistrict(m.geographies ?? {}) };
 }
 
-async function zipToState(zip: string): Promise<{ state: string; district: number | null } | null> {
-  // Fallback: use Census geocoder with zip as address
-  return await geocodeAddress(zip);
+async function zipLookup(zip: string): Promise<{ state: string; district: number | null } | null> {
+  // Zippopotam.us is free, no key
+  const r = await fetch(`https://api.zippopotam.us/us/${zip}`);
+  if (!r.ok) return null;
+  const j = await r.json() as { places?: Array<{ latitude: string; longitude: string; "state abbreviation": string }> };
+  const place = j.places?.[0];
+  if (!place) return null;
+  const lat = Number(place.latitude);
+  const lon = Number(place.longitude);
+  const state = place["state abbreviation"].toUpperCase();
+  const fromCensus = await censusByCoords(lon, lat);
+  return { state, district: fromCensus?.district ?? null };
 }
 
 Deno.serve(async (req) => {
