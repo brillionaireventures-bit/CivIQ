@@ -145,6 +145,20 @@ export default function PoliticianDetail() {
     };
   }, [member]);
 
+  // Fetch recent votes once member is loaded
+  useEffect(() => {
+    if (!member) return;
+    let cancelled = false;
+    const ch = deriveChamber(member);
+    const name = member.directOrderName ?? member.name;
+    fetchRecentVotesForMember(bioguideId, ch, name, member.state, 10).then((v) => {
+      if (!cancelled) setVotes(v);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [member, bioguideId]);
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
