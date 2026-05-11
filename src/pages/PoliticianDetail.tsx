@@ -65,6 +65,7 @@ export default function PoliticianDetail() {
   const [demographicsFallback, setDemographicsFallback] = useState(false);
   const [finance, setFinance] = useState<CandidateFinance | null>(null);
   const [financeFallback, setFinanceFallback] = useState(false);
+  const [votes, setVotes] = useState<VoteRecord[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
