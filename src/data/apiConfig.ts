@@ -738,3 +738,43 @@ export async function fetchRecentVotesForMember(
   if (votes.length > 0) cacheSet(cacheKey, votes, 60 * 60 * 1000); // 1h
   return votes;
 }
+
+// ============================================================
+// Federal Register API — live executive orders
+// ============================================================
+
+export interface ExecutiveOrder {
+  documentNumber: string;
+  executiveOrderNumber?: string;
+  title: string;
+  signingDate?: string;
+  president?: string;
+  htmlUrl?: string;
+}
+
+interface FRDocument {
+  document_number: string;
+  executive_order_number?: string | number | null;
+  title: string;
+  signing_date?: string;
+  publication_date?: string;
+  president?: { name?: string } | null;
+  html_url?: string;
+}
+
+export async function fetchRecentExecutiveOrders(limit = 5): Promise<ExecutiveOrder[]> {
+  const { data, error } = await supabase.functions.invoke(
+    `federal-register-api?op=executive-orders`,
+    { method: "GET" },
+  );
+  if (error) throw error;
+  const results: FRDocument[] = (data as { results?: FRDocument[] })?.results ?? [];
+  return results.slice(0, limit).map((d) => ({
+    documentNumber: d.document_number,
+    executiveOrderNumber: d.executive_order_number != null ? String(d.executive_order_number) : undefined,
+    title: d.title,
+    signingDate: d.signing_date ?? d.publication_date,
+    president: d.president?.name ?? undefined,
+    htmlUrl: d.html_url,
+  }));
+}

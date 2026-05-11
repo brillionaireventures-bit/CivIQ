@@ -14,6 +14,13 @@ import News from "./pages/News.tsx";
 import Terms from "./pages/Terms.tsx";
 import Privacy from "./pages/Privacy.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import LibraryHome from "./pages/library/LibraryHome.tsx";
+import FoundingDocuments from "./pages/library/FoundingDocuments.tsx";
+import GovernmentStructure from "./pages/library/GovernmentStructure.tsx";
+import PresidentsPage from "./pages/library/PresidentsPage.tsx";
+import PolicyCenter from "./pages/library/PolicyCenter.tsx";
+import Timeline from "./pages/library/Timeline.tsx";
+import GovernmentDirectory from "./pages/library/GovernmentDirectory.tsx";
 
 const queryClient = new QueryClient();
 
@@ -33,6 +40,13 @@ const App = () => (
           <Route path="/news" element={<News />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/library" element={<LibraryHome />} />
+          <Route path="/library/documents" element={<FoundingDocuments />} />
+          <Route path="/library/structure" element={<GovernmentStructure />} />
+          <Route path="/library/presidents" element={<PresidentsPage />} />
+          <Route path="/library/policies" element={<PolicyCenter />} />
+          <Route path="/library/timeline" element={<Timeline />} />
+          <Route path="/library/directory" element={<GovernmentDirectory />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

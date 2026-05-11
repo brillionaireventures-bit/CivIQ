@@ -1,113 +1,67 @@
-## Goal
-Make sure the new "Recent votes" section on a politician's profile **always shows something** when data exists. Try Congress.gov first; if it returns no roll calls, fall back to LegisCan automatically.
+## Summary
+Add a **CivIQ Library** section: 7 new routes, 5 page components + 2 I'll author from spec (Government Structure, Government Directory), 4 data files, a Federal Register edge function, and a live "Recent Executive Orders" panel inside the Policy Center.
 
-## Architecture
+I'll wait for you to paste the data + page contents in step 3/4 — for now I'll scaffold the files with `// TODO: paste content here` placeholders so the routes don't 404 on first load.
 
-```text
-PoliticianDetail.tsx
-        │
-        ▼
-fetchRecentVotesForMember(bioguideId, chamber)
-        │
-        ├── 1. Try congress-api  (Congress.gov roll calls)
-        │       └── if ≥1 vote returned → DONE
-        │
-        └── 2. Fallback: legiscan-api  (LegisCan getRollCall)
-                └── normalize to same shape, tag source: "legiscan"
-```
+## Files to be created
 
-The UI shows a small **"Source: Congress.gov"** or **"Source: LegisCan (fallback)"** label so users know which dataset they're seeing — important for transparency and to keep the fallback honest.
+### Pages (7)
+- `src/pages/library/LibraryHome.tsx` — placeholder, awaiting your content
+- `src/pages/library/FoundingDocuments.tsx` — placeholder
+- `src/pages/library/PresidentsPage.tsx` — placeholder
+- `src/pages/library/PolicyCenter.tsx` — placeholder + live EO section (step 8)
+- `src/pages/library/Timeline.tsx` — placeholder
+- `src/pages/library/GovernmentStructure.tsx` — **fully built from your spec** (3 branches, checks & balances grid, "How a bill becomes a law" steps)
+- `src/pages/library/GovernmentDirectory.tsx` — **fully built from your spec**, importing `CURRENT_CABINET` and `SUPREME_COURT_JUSTICES` from `presidents.ts` plus the Congressional leadership / independent agency static lists you provided
 
-## Plan
+### Data (4)
+- `src/data/library/foundingDocuments.ts` — placeholder export
+- `src/data/library/presidents.ts` — placeholder, plus stub exports `CURRENT_CABINET = []` and `SUPREME_COURT_JUSTICES = []` so `GovernmentDirectory.tsx` compiles before you paste the real data
+- `src/data/library/usHistory.ts` — placeholder
+- `src/data/library/policies.ts` — placeholder
 
-### 1. Edge function — `supabase/functions/congress-api/index.ts`
-Add the 4 roll-call endpoints from the previous plan:
-- `house-votes`, `house-vote-members`
-- `senate-votes`, `senate-vote-members`
+### Edge function
+- `supabase/functions/federal-register-api/index.ts` — proxies `https://www.federalregister.gov/api/v1/documents.json` with whitelisted `op` values: `executive-orders`, `recent-rules`, `search`. No API key. CORS enabled.
 
-Same `API_DATA_GOV_KEY`, same whitelist pattern.
+## Files to be modified
 
-### 2. Edge function — `supabase/functions/legiscan-api/index.ts`
-Already supports `getMasterList`, `getRollCall`, `getBill`. Add one more op:
-- **`getPerson`** — LegisCan's person endpoint, used to map `bioguideId` → LegisCan `people_id` (LegisCan keys members by their own ID, not bioguide).
-- **`getSessionPeople`** — list all members of a given session so we can find the LegisCan `people_id` for a given name+state.
+- `src/App.tsx` — register the 7 `/library/*` routes above the catch-all `*`.
+- `src/data/apiConfig.ts` — add `fetchRecentExecutiveOrders()` calling the new edge function.
 
-LegisCan's free tier rate limit is 30k queries/month, so we'll cache aggressively (24h in `localStorage`).
+## ⚠️ Two things in your spec I need to flag
 
-### 3. Helper — `src/data/apiConfig.ts`
+### 1. The "bottom navigation bar" doesn't exist where you think
+There is **no global bottom nav** on the site. There are two candidates:
 
-```ts
-type VoteRecord = {
-  billNumber: string;
-  billTitle: string;
-  voteDate: string;
-  question: string;
-  result: "Passed" | "Failed" | "Other";
-  memberPosition: "Yea" | "Nay" | "Present" | "Not Voting";
-  source: "congress.gov" | "legiscan";
-};
+- **Marketing/site header** (`src/pages/Index.tsx`) — top-of-page links: Problem · Features · Traction · The Ask. No Learn, no Resources. This is the only nav visible on `/library` routes.
+- **Demo phone-frame TabBar** (`src/demo/TabBar.tsx`) — 5 tabs *inside the simulated phone preview*: Discover · Votes · News · Learn · You. There is **no "Resources" tab**, and these aren't router-based — they switch internal demo state, so a "Library" entry there cannot navigate to `/library` without rearchitecting the demo.
 
-async function fetchRecentVotesForMember(
-  bioguideId: string,
-  chamber: "House" | "Senate",
-  memberName: string,
-  state: string,
-  limit = 10,
-): Promise<VoteRecord[]>
-```
+**My recommendation:** add a **"Library" link to the marketing site header nav** (next to "Problem/Features/etc.") so visitors on any `/library/*` page can find their way around. I'll skip the phone-frame TabBar entirely — adding a 6th tab there would break the layout and wouldn't navigate to `/library` anyway.
 
-Logic:
-1. Call `congress-api?endpoint={chamber}-votes&congress=119&limit=25`.
-2. For each vote, fetch `{chamber}-vote-members` and find the `bioguideId` row.
-3. If we end up with **≥ 3 votes**, return them tagged `congress.gov`.
-4. **Otherwise** call LegisCan path:
-   - `legiscan-api?op=getSessionPeople&state=US` (US Congress session) → find `people_id` matching name+state+chamber.
-   - `legiscan-api?op=getMasterList&state=US` → recent bills.
-   - For each bill with a roll call, `op=getRollCall&id={rollCallId}` → find the member's vote.
-   - Return up to `limit` votes tagged `legiscan`.
-5. Cache the merged result for 1 hour per `bioguideId`.
+If you actually want the phone-frame TabBar changed, tell me and I'll instead add a Library button there that opens `/library` in a new tab.
 
-If both sources return nothing, return `[]` — UI shows "No recent floor votes recorded."
+### 2. `Index.tsx` carries a copyright header
+That file is the marketing landing page (already has a `© 2026 Brillionaire Ventures` comment). Adding a nav link is a tiny edit, well within "no functional changes to existing screens."
 
-### 4. UI — `src/pages/PoliticianDetail.tsx`
-Add a **Recent votes** section above "Recent sponsored legislation":
+## Step 8 detail — Live Executive Orders panel
+At the top of `PolicyCenter.tsx`:
 
 ```text
-RECENT VOTES                              Source: Congress.gov
+LIVE EXECUTIVE ORDERS                  Source: federalregister.gov
 ┌─────────────────────────────────────────────────────────┐
-│ H.R. 1234 · Defense Authorization Act                   │
-│ Question: On Passage  •  Mar 12, 2026                   │
-│ Result: Passed        McBath voted: [Yea]               │
+│ EO 14123 · Improving Federal Cybersecurity              │
+│ Signed Apr 28, 2026 · President Biden                   │
+│ [View on federalregister.gov ↗]                          │
 └─────────────────────────────────────────────────────────┘
 ```
 
-If `votes[0].source === "legiscan"`, show **"Source: LegisCan (fallback)"** in muted text + the existing `<FallbackBanner />` component, so the user understands why the data may look slightly different.
-
-Loading state, empty state, and error state all explicit.
-
-### 5. Smoke checks
-- Lucy McBath (`M001208`, House, GA): expect Congress.gov result, ~10 votes.
-- Pick an obscure bioguide that returns nothing from Congress.gov → confirm LegisCan kicks in.
-- `curl_edge_functions legiscan-api?op=getSessionPeople&state=US` → confirm payload shape.
-- Force-fail Congress.gov path locally (mock 500) → confirm fallback path renders.
-
-## Files touched
-- `supabase/functions/congress-api/index.ts` — add 4 endpoints
-- `supabase/functions/legiscan-api/index.ts` — add `getPerson` + `getSessionPeople` ops
-- `src/data/apiConfig.ts` — add `fetchRecentVotesForMember` with two-tier fallback + caching
-- `src/pages/PoliticianDetail.tsx` — add Recent Votes section + source label
-
-No new secrets (`API_DATA_GOV_KEY` and `LEGISCAN_KEY` are both already configured), no new dependencies, no DB changes.
+- Loading spinner while fetching.
+- Error/empty state: "Couldn't load live executive orders — see the static archive below." (Static policy DB renders unchanged underneath.)
+- 5 most recent EOs, mapped from Federal Register's `executive_order_number`, `title`, `signing_date`, `president.name`, `html_url`.
 
 ## Out of scope
-- State-legislature votes (LegisCan supports them, but UI is federal-only).
-- Caching across users (would need a DB table — currently per-browser via `localStorage`).
-- Showing every vote ever cast — capped at the most recent 10.
+- I won't invent the contents of `LibraryHome.tsx`, `FoundingDocuments.tsx`, `PresidentsPage.tsx`, `Timeline.tsx`, `PolicyCenter.tsx`, or any of the 4 data files. Placeholders only until you paste your content.
+- No changes to existing screens beyond the App.tsx route additions, the apiConfig.ts helper, and (if you approve recommendation #1) one nav link in `Index.tsx`.
 
 ## Open question
-LegisCan returns far fewer "Yea/Nay" labels than Congress.gov for non-controversial votes (lots are voice votes with no per-member record). Two options:
-
-1. **Show only votes where the member's position is recorded** (cleaner, but list may be shorter).
-2. **Show all recent floor activity**, marking voice votes as "No recorded position."
-
-I'd recommend **option 1** for clarity — the section is called "Recent votes," not "Recent floor activity."
+Confirm the nav placement: **(a)** add "Library" link to the marketing site header (recommended), **(b)** add it to the demo phone-frame TabBar instead, or **(c)** skip nav entirely — users reach `/library` only by typing the URL?
