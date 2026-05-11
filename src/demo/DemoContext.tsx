@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useContext, useMemo, useState } from "react";
 
-export type DemoTab = "feed" | "discover" | "track" | "news" | "learn" | "profile";
+export type DemoTab = "home" | "feed" | "discover" | "track" | "news" | "learn" | "profile";
 
 export interface DemoState {
   tab: DemoTab;
@@ -18,7 +18,7 @@ export interface DemoState {
 const Ctx = createContext<DemoState | null>(null);
 
 export const DemoProvider = ({ children }: { children: ReactNode }) => {
-  const [tab, setTab] = useState<DemoTab>("discover");
+  const [tab, setTab] = useState<DemoTab>("home");
   const [selectedRepId, setSelectedRepId] = useState<string | null>(null);
   const [trackedRepIds, setTrackedRepIds] = useState<string[]>(["r1"]);
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
