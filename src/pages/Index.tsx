@@ -15,6 +15,7 @@ import {
   X as XIcon,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { CopyrightFooter } from "@/components/CopyrightFooter";
 import { PhoneFrame } from "@/components/PhoneFrame";
 import { FeedApp } from "@/feed/FeedApp";
 import { FindMyReps } from "@/components/FindMyReps";
@@ -518,7 +519,7 @@ const Index = () => {
         <div className="container flex flex-col items-center justify-between gap-4 py-10 md:flex-row">
           <Logo />
           <p className="text-xs text-muted-foreground">
-            © 2026 CivIQ · Cameron Cannon · Clark Atlanta University · NVC 2026
+            CivIQ™ · Cameron Cannon · Clark Atlanta University · NVC 2026
           </p>
           <Link
             to="/demo"
@@ -528,6 +529,7 @@ const Index = () => {
           </Link>
         </div>
       </footer>
+      <CopyrightFooter />
     </div>
   );
 };

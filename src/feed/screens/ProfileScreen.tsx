@@ -145,7 +145,7 @@ export const ProfileScreen = () => {
       </section>
 
       {/* Posts */}
-      <section className="px-4 pb-6 pt-4">
+      <section className="px-4 pb-2 pt-4">
         <h3 className="mb-2 text-[10px] font-bold uppercase tracking-widest" style={{ color: MUTED }}>
           Posts ({userPosts.length})
         </h3>
@@ -158,6 +158,18 @@ export const ProfileScreen = () => {
             userPosts.map((p) => <PostCard key={p.id} post={p} />)
           )}
         </div>
+      </section>
+
+      {/* Legal */}
+      <section className="px-4 pb-6 pt-2 text-center">
+        <div className="flex items-center justify-center gap-3 text-[11px]" style={{ color: MUTED }}>
+          <a href="/terms" target="_blank" rel="noreferrer" className="underline">Terms</a>
+          <span>·</span>
+          <a href="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy</a>
+        </div>
+        <p className="mt-1 text-[10px]" style={{ color: MUTED }}>
+          © 2026 Brillionaire Ventures. CivIQ™ is a trademark of Brillionaire Ventures.
+        </p>
       </section>
     </FeedShell>
   );

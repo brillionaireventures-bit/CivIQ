@@ -1,0 +1,12 @@
+/* TEAM */
+Founder: Cameron Cannon
+Site: CivIQ
+Company: Brillionaire Ventures
+Location: Atlanta, Georgia, USA
+Contact: brillionaireventures@gmail.com
+
+/* LEGAL */
+© 2026 Brillionaire Ventures. All rights reserved.
+CivIQ™ is a trademark of Brillionaire Ventures.
+All concepts, designs, code, and content are proprietary.
+See /terms and /privacy for the full legal notices.

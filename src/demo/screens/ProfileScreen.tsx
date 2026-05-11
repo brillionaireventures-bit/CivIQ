@@ -127,6 +127,18 @@ export const ProfileScreen = () => {
             <Row icon={Settings} label="Settings" />
           </ul>
         </section>
+
+        {/* Legal */}
+        <section className="pt-2 text-center">
+          <div className="flex items-center justify-center gap-3 text-[11px] text-muted-foreground">
+            <a href="/terms" target="_blank" rel="noreferrer" className="underline">Terms</a>
+            <span>·</span>
+            <a href="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy</a>
+          </div>
+          <p className="mt-1 text-[10px] text-muted-foreground">
+            © 2026 Brillionaire Ventures. CivIQ™ is a trademark of Brillionaire Ventures.
+          </p>
+        </section>
       </div>
     </div>
   );
