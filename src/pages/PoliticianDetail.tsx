@@ -8,6 +8,7 @@ import {
   fetchDistrictDemographics,
   fetchCandidateFinance,
   searchFecCandidate,
+  fetchRecentVotesForMember,
   partyCode,
   deriveChamber,
   latestTermEndYear,
@@ -16,6 +17,7 @@ import {
   type SponsoredLegislationItem,
   type DistrictDemographics,
   type CandidateFinance,
+  type VoteRecord,
 } from "@/data/apiConfig";
 import { stateGeo, stateCode, mapboxStaticUrl } from "@/data/stateGeo";
 import { FallbackBanner } from "@/components/FallbackBanner";
