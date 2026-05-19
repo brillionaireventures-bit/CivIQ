@@ -35,6 +35,153 @@ export type Database = {
         }
         Relationships: []
       }
+      follows: {
+        Row: {
+          bioguide_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          bioguide_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          bioguide_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      news_articles: {
+        Row: {
+          category: string | null
+          created_at: string
+          id: string
+          image_url: string | null
+          published_at: string | null
+          source: string
+          summary: string | null
+          tags: string[] | null
+          title: string
+          url: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          published_at?: string | null
+          source: string
+          summary?: string | null
+          tags?: string[] | null
+          title: string
+          url: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          published_at?: string | null
+          source?: string
+          summary?: string | null
+          tags?: string[] | null
+          title?: string
+          url?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          id: string
+          metadata: Json | null
+          read: boolean
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          read?: boolean
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          read?: boolean
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      votes_live: {
+        Row: {
+          bill_number: string | null
+          bill_summary: string | null
+          bill_title: string | null
+          bioguide_id: string | null
+          category: string | null
+          congress: number | null
+          created_at: string
+          id: string
+          nay_count: number | null
+          rep_name: string | null
+          rep_party: string | null
+          rep_state: string | null
+          rep_vote: string | null
+          result: string | null
+          vote_date: string | null
+          yea_count: number | null
+        }
+        Insert: {
+          bill_number?: string | null
+          bill_summary?: string | null
+          bill_title?: string | null
+          bioguide_id?: string | null
+          category?: string | null
+          congress?: number | null
+          created_at?: string
+          id?: string
+          nay_count?: number | null
+          rep_name?: string | null
+          rep_party?: string | null
+          rep_state?: string | null
+          rep_vote?: string | null
+          result?: string | null
+          vote_date?: string | null
+          yea_count?: number | null
+        }
+        Update: {
+          bill_number?: string | null
+          bill_summary?: string | null
+          bill_title?: string | null
+          bioguide_id?: string | null
+          category?: string | null
+          congress?: number | null
+          created_at?: string
+          id?: string
+          nay_count?: number | null
+          rep_name?: string | null
+          rep_party?: string | null
+          rep_state?: string | null
+          rep_vote?: string | null
+          result?: string | null
+          vote_date?: string | null
+          yea_count?: number | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
