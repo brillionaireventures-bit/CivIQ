@@ -3,6 +3,8 @@ import { Bell, MapPin, Loader2, ExternalLink } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { SwipeNavigator } from "@/components/SwipeNavigator";
 import { useDemo } from "../DemoContext";
+import { useRealtimeFeed } from "@/hooks/useRealtimeFeed";
+import { NewContentBanner } from "@/components/live/NewContentBanner";
 import {
   bills,
   getBill,
