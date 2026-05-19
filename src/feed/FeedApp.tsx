@@ -7,7 +7,6 @@ import { QuizListScreen, QuizScreen } from "./screens/QuizScreens";
 
 const ScreenRouter = () => {
   const { screen, onboardingDone } = useFeed();
-  // If user hasn't completed onboarding, force it.
   if (!onboardingDone || screen === "onboarding") return <OnboardingScreen />;
   if (screen === "feed") return <FeedScreen />;
   if (screen === "compose") return <ComposerScreen />;
@@ -18,13 +17,17 @@ const ScreenRouter = () => {
 };
 
 /**
- * The CivIQ Feed mobile app — fully self-themed dark navy surface.
- * Renders inside any container — height-fills the parent.
+ * Embeddable Feed surface — assumes a FeedProvider is already mounted above it.
+ * Use <FeedApp /> standalone (with provider) or <FeedSurface /> inside DemoApp.
  */
+export const FeedSurface = () => (
+  <div className="relative h-full w-full overflow-hidden">
+    <ScreenRouter />
+  </div>
+);
+
 export const FeedApp = () => (
   <FeedProvider>
-    <div className="relative h-full w-full overflow-hidden">
-      <ScreenRouter />
-    </div>
+    <FeedSurface />
   </FeedProvider>
 );

@@ -1,19 +1,19 @@
-import { Compass, Vote, Newspaper, Home, Library } from "lucide-react";
+import { Compass, Vote, Home, Library, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DemoTab, useDemo } from "./DemoContext";
 
 const tabs: { id: DemoTab; label: string; icon: typeof Compass }[] = [
   { id: "home", label: "Home", icon: Home },
+  { id: "feed", label: "Feed", icon: MessageSquare },
   { id: "discover", label: "Discover", icon: Compass },
   { id: "track", label: "Votes", icon: Vote },
-  { id: "news", label: "News", icon: Newspaper },
-  { id: "library", label: "Library", icon: Library },
+  { id: "library", label: "Civipedia", icon: Library },
 ];
 
 export const TabBar = () => {
   const { tab, setTab, scrollActiveToTop } = useDemo();
   return (
-    <nav className="absolute inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur-md pb-2 pt-1.5">
+    <nav className="absolute inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/95 backdrop-blur-md pb-2 pt-1.5">
       <ul className="flex items-stretch justify-around px-1">
         {tabs.map(({ id, label, icon: Icon }) => {
           const active = tab === id;
