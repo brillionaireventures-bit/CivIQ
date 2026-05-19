@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ScrollText,
   Building2,
@@ -11,6 +11,8 @@ import {
   MapPin,
 } from "lucide-react";
 import { GuideList } from "./LearnScreen";
+import { SwipeNavigator } from "@/components/SwipeNavigator";
+import { useDemo } from "../DemoContext";
 
 type Section = "learn" | "elections" | "reference" | "resources";
 
@@ -42,6 +44,18 @@ const SECTIONS: { id: Section; label: string }[] = [
 
 export const LibraryScreen = () => {
   const [section, setSection] = useState<Section>("learn");
+  const { registerScrollContainer } = useDemo();
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    registerScrollContainer("library", scrollRef);
+  }, [registerScrollContainer]);
+
+  const idx = SECTIONS.findIndex((s) => s.id === section);
+  const swipe = (dir: 1 | -1) => {
+    const next = idx + dir;
+    if (next >= 0 && next < SECTIONS.length) setSection(SECTIONS[next].id);
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -54,7 +68,7 @@ export const LibraryScreen = () => {
         </h1>
       </header>
 
-      <nav className="sticky top-0 z-10 flex border-b border-border bg-background/95 backdrop-blur">
+      <nav className="sticky top-0 z-10 relative flex border-b border-border bg-background/95 backdrop-blur">
         {SECTIONS.map((s) => {
           const active = section === s.id;
           return (
@@ -66,18 +80,30 @@ export const LibraryScreen = () => {
               }`}
             >
               {s.label}
-              {active && <span className="absolute inset-x-4 bottom-0 h-0.5 rounded-full bg-accent" />}
             </button>
           );
         })}
+        <span
+          className="absolute bottom-0 h-0.5 rounded-full bg-accent transition-all duration-300"
+          style={{
+            width: `${100 / SECTIONS.length}%`,
+            left: `${(idx * 100) / SECTIONS.length}%`,
+          }}
+        />
       </nav>
 
-      <div className="flex-1 overflow-y-auto px-5 pb-6 pt-4">
-        {section === "learn" && <GuideList />}
-        {section === "elections" && <ElectionsSection />}
-        {section === "reference" && <ReferenceSection />}
-        {section === "resources" && <ResourcesSection />}
-      </div>
+      <SwipeNavigator
+        onSwipeLeft={() => swipe(1)}
+        onSwipeRight={() => swipe(-1)}
+        className="flex-1 min-h-0"
+      >
+        <div ref={scrollRef} className="h-full overflow-y-auto px-5 pb-6 pt-4">
+          {section === "learn" && <GuideList />}
+          {section === "elections" && <ElectionsSection />}
+          {section === "reference" && <ReferenceSection />}
+          {section === "resources" && <ResourcesSection />}
+        </div>
+      </SwipeNavigator>
     </div>
   );
 };

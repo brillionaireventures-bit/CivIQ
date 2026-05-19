@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, MapPin, ChevronRight, Loader2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useDemo } from "../DemoContext";
@@ -16,7 +16,9 @@ import {
 const partyLabelFull = { D: "Democrat", R: "Republican", I: "Independent" } as const;
 
 export const DiscoverScreen = () => {
-  const { setSelectedRepId, setTab } = useDemo();
+  const { setSelectedRepId, setTab, registerScrollContainer } = useDemo();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => registerScrollContainer("discover", scrollRef), [registerScrollContainer]);
   const [q, setQ] = useState("");
   const [allMembers, setAllMembers] = useState<CongressMember[]>([]);
   const [zipReps, setZipReps] = useState<{ office: CivicOffice; official: CivicOfficial }[]>([]);
@@ -105,7 +107,7 @@ export const DiscoverScreen = () => {
       </div>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto px-3 pb-24">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 pb-24">
         {/* ZIP results */}
         {isZip && (
           <section className="mb-3 px-2">

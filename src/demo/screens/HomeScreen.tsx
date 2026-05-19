@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, MapPin, Loader2, ExternalLink } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { SwipeNavigator } from "@/components/SwipeNavigator";
 import { useDemo } from "../DemoContext";
 import {
   bills,
@@ -77,11 +78,27 @@ const interleave = (n: NewsItem[], v: VoteItem[], f: FactItem[]): Item[] => {
 
 const PAGE = 6;
 
+const TAB_ORDER: Tab[] = ["foryou", "votes", "news"];
+
 export const HomeScreen = () => {
   const [tab, setTab] = useState<Tab>("foryou");
   const [searchOpen, setSearchOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const { setProfileOpen } = useDemo();
+  const { setProfileOpen, registerScrollContainer } = useDemo();
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    registerScrollContainer("home", scrollRef);
+  }, [registerScrollContainer]);
+
+  const idx = TAB_ORDER.indexOf(tab);
+  const swipeInternal = (dir: 1 | -1) => {
+    const next = idx + dir;
+    if (next >= 0 && next < TAB_ORDER.length) {
+      setTab(TAB_ORDER[next]);
+      setPage(1);
+    }
+  };
 
   const data = useMemo(buildAll, []);
   const fullList: Item[] = useMemo(() => {
@@ -123,14 +140,14 @@ export const HomeScreen = () => {
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto">
         {/* BLOCK 2 — Find My Reps */}
         <div className="px-4 pt-4">
           <FindMyRepsBlock />
         </div>
 
         {/* BLOCK 3 — Tabs */}
-        <nav className="mt-4 flex border-b border-border">
+        <nav className="mt-4 relative flex border-b border-border">
           {([
             { id: "foryou", label: "For You" },
             { id: "votes", label: "Votes" },
@@ -149,14 +166,22 @@ export const HomeScreen = () => {
                 }`}
               >
                 {t.label}
-                {active && (
-                  <span className="absolute inset-x-6 bottom-0 h-0.5 rounded-full bg-accent" />
-                )}
               </button>
             );
           })}
+          <span
+            className="absolute bottom-0 h-0.5 rounded-full bg-accent transition-all duration-300"
+            style={{
+              width: `${100 / TAB_ORDER.length}%`,
+              left: `${(idx * 100) / TAB_ORDER.length}%`,
+            }}
+          />
         </nav>
 
+        <SwipeNavigator
+          onSwipeLeft={() => swipeInternal(1)}
+          onSwipeRight={() => swipeInternal(-1)}
+        >
         {/* BLOCK 4 — Mixed Feed */}
         <div className="space-y-3 px-4 pb-6 pt-3">
           {visible.map((item) => {
@@ -174,6 +199,9 @@ export const HomeScreen = () => {
             </button>
           )}
         </div>
+        </SwipeNavigator>
+
+
 
         {/* BLOCK 5 — Stats strip */}
         <div className="grid grid-cols-3 gap-2 px-4 pb-4">

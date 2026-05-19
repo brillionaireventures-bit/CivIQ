@@ -11,7 +11,7 @@ const tabs: { id: DemoTab; label: string; icon: typeof Compass }[] = [
 ];
 
 export const TabBar = () => {
-  const { tab, setTab } = useDemo();
+  const { tab, setTab, scrollActiveToTop } = useDemo();
   return (
     <nav className="absolute inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur-md pb-2 pt-1.5">
       <ul className="flex items-stretch justify-around px-1">
@@ -20,7 +20,7 @@ export const TabBar = () => {
           return (
             <li key={id}>
               <button
-                onClick={() => setTab(id)}
+                onClick={() => (active ? scrollActiveToTop() : setTab(id))}
                 className={cn(
                   "flex flex-col items-center gap-0.5 px-2 py-1 transition-colors",
                   active ? "text-accent" : "text-muted-foreground"
