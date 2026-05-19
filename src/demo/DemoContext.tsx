@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useMemo, useState } from "react";
+import { createContext, ReactNode, RefObject, useCallback, useContext, useMemo, useRef, useState } from "react";
 
 export type DemoTab = "home" | "discover" | "track" | "news" | "library";
 
@@ -15,6 +15,8 @@ export interface DemoState {
   markGuideComplete: (id: string) => void;
   profileOpen: boolean;
   setProfileOpen: (b: boolean) => void;
+  registerScrollContainer: (tab: DemoTab, ref: RefObject<HTMLElement>) => void;
+  scrollActiveToTop: () => void;
 }
 
 const Ctx = createContext<DemoState | null>(null);
@@ -26,6 +28,20 @@ export const DemoProvider = ({ children }: { children: ReactNode }) => {
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
   const [completedGuides, setCompletedGuides] = useState<string[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
+
+  const scrollRefs = useRef<Partial<Record<DemoTab, RefObject<HTMLElement>>>>({});
+
+  const registerScrollContainer = useCallback(
+    (t: DemoTab, ref: RefObject<HTMLElement>) => {
+      scrollRefs.current[t] = ref;
+    },
+    [],
+  );
+
+  const scrollActiveToTop = useCallback(() => {
+    const ref = scrollRefs.current[tab];
+    ref?.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [tab]);
 
   const value = useMemo<DemoState>(
     () => ({
@@ -45,8 +61,10 @@ export const DemoProvider = ({ children }: { children: ReactNode }) => {
         setCompletedGuides((prev) => (prev.includes(id) ? prev : [...prev, id])),
       profileOpen,
       setProfileOpen,
+      registerScrollContainer,
+      scrollActiveToTop,
     }),
-    [tab, selectedRepId, trackedRepIds, selectedGuideId, completedGuides, profileOpen]
+    [tab, selectedRepId, trackedRepIds, selectedGuideId, completedGuides, profileOpen, registerScrollContainer, scrollActiveToTop]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
