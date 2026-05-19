@@ -1,3 +1,4 @@
+import { CivipediaBackBar } from "@/components/library/CivipediaBackBar";
 import { Scale, Landmark, Gavel, ArrowRight } from "lucide-react";
 
 const billSteps = [
@@ -36,6 +37,7 @@ function Branch({ icon: Icon, title, color, children }: { icon: typeof Scale; ti
 export default function GovernmentStructure() {
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <CivipediaBackBar />
       <div className="container max-w-5xl py-12">
         <header className="mb-10">
           <p className="text-xs uppercase tracking-widest text-accent">CivIQ Library</p>

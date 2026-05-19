@@ -1,3 +1,4 @@
+import { CivipediaBackBar } from "@/components/library/CivipediaBackBar";
 import { CURRENT_CABINET, SUPREME_COURT_JUSTICES } from "@/data/library/presidents";
 
 interface Official {
@@ -69,6 +70,7 @@ export default function GovernmentDirectory() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <CivipediaBackBar />
       <div className="container max-w-5xl py-12">
         <header className="mb-10">
           <p className="text-xs uppercase tracking-widest text-accent">CivIQ Library</p>
