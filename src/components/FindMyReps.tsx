@@ -75,7 +75,7 @@ export function FindMyReps() {
       setError(parsed.error.issues[0]?.message ?? "Check your address");
       return;
     }
-    runLookup(fetchRepresentativesByAddress(parsed.data));
+    runLookup(fetchRepresentativesByAddress(parsed.data as { street: string; city?: string; state: string; zip: string }));
   }
 
   function onZipSubmit(e: React.FormEvent) {
