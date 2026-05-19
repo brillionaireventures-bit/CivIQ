@@ -303,9 +303,17 @@ export interface CivicOffice {
   roles?: string[];
   officialIndices: number[];
 }
+export type LookupPrecision = "exact" | "coords" | "zip_single" | "split_zip";
+
 export interface CivicResponse {
   offices?: CivicOffice[];
   officials?: CivicOfficial[];
+  precision?: LookupPrecision;
+  matchedAddress?: string;
+  state?: string;
+  district?: number | null;
+  splitZip?: { districts: number[] };
+  error?: string;
 }
 
 export interface RepGroup {
@@ -314,31 +322,84 @@ export interface RepGroup {
   local: { office: CivicOffice; official: CivicOfficial }[];
 }
 
-export async function fetchRepresentativesByZip(zip: string): Promise<RepGroup> {
+export interface RepLookupResult {
+  reps: RepGroup;
+  precision?: LookupPrecision;
+  matchedAddress?: string;
+  state?: string;
+  district?: number | null;
+  splitZip?: { districts: number[] };
+  error?: string;
+}
+
+function groupResponse(resp: CivicResponse): RepGroup {
+  const out: RepGroup = { federal: [], state: [], local: [] };
+  (resp.offices ?? []).forEach((office) => {
+    const level = (office.levels ?? [])[0] ?? "";
+    const bucket =
+      level === "country" ? "federal" :
+      level === "administrativeArea1" ? "state" : "local";
+    office.officialIndices.forEach((i) => {
+      const official = resp.officials?.[i];
+      if (official) out[bucket].push({ office, official });
+    });
+  });
+  return out;
+}
+
+async function invokeCivic(query: string): Promise<RepLookupResult> {
   const empty: RepGroup = { federal: [], state: [], local: [] };
   try {
-    const { data, error } = await supabase.functions.invoke(
-      `civic-api?address=${encodeURIComponent(zip)}`,
-      { method: "GET" },
-    );
-    if (error) throw error;
-    const resp = data as CivicResponse;
-    const out: RepGroup = { federal: [], state: [], local: [] };
-    (resp.offices ?? []).forEach((office) => {
-      const level = (office.levels ?? [])[0] ?? "";
-      const bucket =
-        level === "country" ? "federal" :
-        level === "administrativeArea1" ? "state" : "local";
-      office.officialIndices.forEach((i) => {
-        const official = resp.officials?.[i];
-        if (official) out[bucket].push({ office, official });
-      });
+    const { data, error } = await supabase.functions.invoke(`civic-api?${query}`, {
+      method: "GET",
     });
-    return out;
+    if (error) {
+      const msg =
+        (error as { context?: { error?: string }; message?: string }).context?.error ??
+        (error as { message?: string }).message ??
+        "Lookup failed";
+      return { reps: empty, error: msg };
+    }
+    const resp = data as CivicResponse;
+    if (resp.error) return { reps: empty, error: resp.error };
+    return {
+      reps: groupResponse(resp),
+      precision: resp.precision,
+      matchedAddress: resp.matchedAddress,
+      state: resp.state,
+      district: resp.district,
+      splitZip: resp.splitZip,
+    };
   } catch (err) {
-    console.error("fetchRepresentativesByZip error:", err, { zip });
-    return empty;
+    console.error("civic-api error:", err);
+    return { reps: empty, error: (err as Error).message };
   }
+}
+
+export async function fetchRepresentativesByZip(zip: string): Promise<RepLookupResult> {
+  return invokeCivic(`address=${encodeURIComponent(zip)}`);
+}
+
+export async function fetchRepresentativesByAddress(parts: {
+  street: string;
+  city?: string;
+  state: string;
+  zip: string;
+}): Promise<RepLookupResult> {
+  const p = new URLSearchParams({
+    street: parts.street,
+    state: parts.state.toUpperCase(),
+    zip: parts.zip,
+  });
+  if (parts.city) p.set("city", parts.city);
+  return invokeCivic(p.toString());
+}
+
+export async function fetchRepresentativesByCoords(
+  lat: number,
+  lon: number,
+): Promise<RepLookupResult> {
+  return invokeCivic(`lat=${lat}&lon=${lon}`);
 }
 
 // ─────────────────────────────────────────────────────────────
