@@ -1,18 +1,38 @@
 import { useState } from "react";
-import { Loader2, MapPin, ExternalLink } from "lucide-react";
+import { Loader2, MapPin, ExternalLink, Navigation, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { z } from "zod";
 import {
+  fetchRepresentativesByAddress,
+  fetchRepresentativesByCoords,
   fetchRepresentativesByZip,
+  type LookupPrecision,
   type RepGroup,
+  type RepLookupResult,
   type CivicOfficial,
   type CivicOffice,
 } from "@/data/apiConfig";
-import { FallbackBanner } from "@/components/FallbackBanner";
 
 const LEVEL_LABEL: Record<keyof RepGroup, string> = {
   federal: "Federal",
   state: "State",
   local: "Local",
 };
+
+const US_STATES = [
+  "AL","AK","AZ","AR","CA","CO","CT","DE","DC","FL","GA","HI","ID","IL","IN","IA",
+  "KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM",
+  "NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA",
+  "WV","WI","WY","AS","GU","MP","PR","VI",
+];
+
+const addressSchema = z.object({
+  street: z.string().trim().min(3, "Street address is too short").max(120),
+  city: z.string().trim().max(80).optional(),
+  state: z.enum(US_STATES as [string, ...string[]], { message: "Pick a state" }),
+  zip: z.string().regex(/^\d{5}(-\d{4})?$/, "ZIP must be 5 digits (or ZIP+4)"),
+});
+
+const zipSchema = z.string().regex(/^\d{5}$/, "ZIP must be 5 digits");
 
 function partyHex(party?: string): string {
   const p = (party ?? "").toLowerCase();
@@ -21,55 +41,207 @@ function partyHex(party?: string): string {
   return "#F0A500";
 }
 
+type Mode = "address" | "zip";
+
 export function FindMyReps() {
+  const [mode, setMode] = useState<Mode>("address");
+  const [street, setStreet] = useState("");
+  const [city, setCity] = useState("");
+  const [stateCode, setStateCode] = useState("");
   const [zip, setZip] = useState("");
   const [loading, setLoading] = useState(false);
-  const [reps, setReps] = useState<RepGroup | null>(null);
-  const [usedFallback, setUsedFallback] = useState(false);
+  const [geoLoading, setGeoLoading] = useState(false);
+  const [result, setResult] = useState<RepLookupResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!/^\d{5}$/.test(zip.trim())) return;
+  function reset() {
+    setResult(null);
+    setError(null);
+  }
+
+  async function runLookup(p: Promise<RepLookupResult>) {
     setLoading(true);
-    setUsedFallback(false);
-    const r = await fetchRepresentativesByZip(zip.trim());
-    const isEmpty = r.federal.length + r.state.length + r.local.length === 0;
-    if (isEmpty) setUsedFallback(true);
-    setReps(r);
+    reset();
+    const r = await p;
+    if (r.error) setError(r.error);
+    setResult(r);
     setLoading(false);
   }
 
+  function onAddressSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const parsed = addressSchema.safeParse({ street, city: city || undefined, state: stateCode, zip });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Check your address");
+      return;
+    }
+    runLookup(fetchRepresentativesByAddress(parsed.data));
+  }
+
+  function onZipSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const parsed = zipSchema.safeParse(zip);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Invalid ZIP");
+      return;
+    }
+    runLookup(fetchRepresentativesByZip(parsed.data));
+  }
+
+  function useMyLocation() {
+    if (!("geolocation" in navigator)) {
+      setError("Geolocation isn't available in this browser.");
+      return;
+    }
+    setGeoLoading(true);
+    reset();
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        setGeoLoading(false);
+        runLookup(fetchRepresentativesByCoords(pos.coords.latitude, pos.coords.longitude));
+      },
+      (err) => {
+        setGeoLoading(false);
+        setError(err.code === err.PERMISSION_DENIED
+          ? "Location permission denied — enter your address instead."
+          : "Couldn't get your location — enter your address instead.");
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  }
+
+  const reps = result?.reps;
+  const isEmpty = reps && reps.federal.length + reps.state.length + reps.local.length === 0;
+
   return (
     <div className="mx-auto mt-8 max-w-2xl">
-      <form onSubmit={onSubmit} className="flex flex-col gap-3 sm:flex-row">
-        <label className="sr-only" htmlFor="zip">Find My Representatives</label>
-        <div className="relative flex-1">
-          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            id="zip"
-            type="text"
-            inputMode="numeric"
-            pattern="\d{5}"
-            placeholder="Find My Representatives — enter ZIP code"
-            value={zip}
-            onChange={(e) => setZip(e.target.value.replace(/\D/g, "").slice(0, 5))}
-            className="w-full rounded-full border border-border bg-background/80 px-10 py-3 text-sm placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
-          />
+      <div className="mb-3 flex items-center justify-between gap-3 text-[11px]">
+        <div className="flex gap-1 rounded-full border border-border/60 bg-card p-1">
+          <button
+            type="button"
+            onClick={() => { setMode("address"); reset(); }}
+            className={`rounded-full px-3 py-1 font-semibold transition ${mode === "address" ? "bg-foreground text-background" : "text-muted-foreground"}`}
+          >
+            Address (exact)
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMode("zip"); reset(); }}
+            className={`rounded-full px-3 py-1 font-semibold transition ${mode === "zip" ? "bg-foreground text-background" : "text-muted-foreground"}`}
+          >
+            ZIP only
+          </button>
         </div>
         <button
-          type="submit"
-          disabled={loading || zip.length !== 5}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-foreground px-5 py-3 text-sm font-semibold text-background transition hover:bg-foreground/90 disabled:opacity-50"
+          type="button"
+          onClick={useMyLocation}
+          disabled={geoLoading || loading}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-3 py-1.5 font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-50"
         >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          Find
+          {geoLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Navigation className="h-3 w-3" />}
+          Use my location
         </button>
-      </form>
+      </div>
 
-      {reps && (
+      {mode === "address" ? (
+        <form onSubmit={onAddressSubmit} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+          <div className="relative sm:col-span-12">
+            <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              autoComplete="address-line1"
+              placeholder="Street address (e.g. 725 Boulevard SE)"
+              value={street}
+              onChange={(e) => setStreet(e.target.value)}
+              className="w-full rounded-full border border-border bg-background/80 px-10 py-3 text-sm placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
+            />
+          </div>
+          <input
+            type="text"
+            autoComplete="address-level2"
+            placeholder="City (optional)"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            className="rounded-full border border-border bg-background/80 px-4 py-3 text-sm placeholder:text-muted-foreground focus:border-foreground focus:outline-none sm:col-span-5"
+          />
+          <select
+            value={stateCode}
+            onChange={(e) => setStateCode(e.target.value)}
+            className="rounded-full border border-border bg-background/80 px-4 py-3 text-sm focus:border-foreground focus:outline-none sm:col-span-3"
+          >
+            <option value="">State</option>
+            {US_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            placeholder="ZIP"
+            value={zip}
+            onChange={(e) => setZip(e.target.value.replace(/[^\d-]/g, "").slice(0, 10))}
+            className="rounded-full border border-border bg-background/80 px-4 py-3 text-sm placeholder:text-muted-foreground focus:border-foreground focus:outline-none sm:col-span-2"
+          />
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-foreground px-5 py-3 text-sm font-semibold text-background transition hover:bg-foreground/90 disabled:opacity-50 sm:col-span-2"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Find
+          </button>
+        </form>
+      ) : (
+        <form onSubmit={onZipSubmit} className="flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
+            <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="\d{5}"
+              placeholder="Enter ZIP code"
+              value={zip}
+              onChange={(e) => setZip(e.target.value.replace(/\D/g, "").slice(0, 5))}
+              className="w-full rounded-full border border-border bg-background/80 px-10 py-3 text-sm placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading || zip.length !== 5}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-foreground px-5 py-3 text-sm font-semibold text-background transition hover:bg-foreground/90 disabled:opacity-50"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Find
+          </button>
+        </form>
+      )}
+
+      {mode === "zip" && (
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          ZIP-only lookup can be wrong for ~10% of addresses near district boundaries. For an exact match, use Address mode.
+        </p>
+      )}
+
+      {error && (
+        <div className="mt-4 flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {result && !error && (
         <div className="mt-5 space-y-5">
-          {usedFallback && <FallbackBanner message="No matches — showing cached data" />}
-          {(["federal", "state", "local"] as (keyof RepGroup)[]).map((level) => {
+          <PrecisionBanner
+            precision={result.precision}
+            matchedAddress={result.matchedAddress}
+            district={result.district}
+            state={result.state}
+            splitDistricts={result.splitZip?.districts}
+            onSwitchToAddress={() => { setMode("address"); reset(); }}
+          />
+          {isEmpty && !error && (
+            <p className="text-xs text-muted-foreground">No representatives matched. Try a different address.</p>
+          )}
+          {reps && (["federal", "state", "local"] as (keyof RepGroup)[]).map((level) => {
             const items = reps[level];
             if (items.length === 0) return null;
             return (
@@ -87,6 +259,70 @@ export function FindMyReps() {
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+function PrecisionBanner({
+  precision,
+  matchedAddress,
+  district,
+  state,
+  splitDistricts,
+  onSwitchToAddress,
+}: {
+  precision?: LookupPrecision;
+  matchedAddress?: string;
+  district?: number | null;
+  state?: string;
+  splitDistricts?: number[];
+  onSwitchToAddress: () => void;
+}) {
+  if (!precision) return null;
+  const label = state && district != null ? `${state}-${district}` : state ?? "";
+  if (precision === "exact" || precision === "coords") {
+    return (
+      <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
+        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+        <div>
+          <p className="font-semibold text-emerald-700 dark:text-emerald-400">
+            Exact match {label && `— ${label}`}
+          </p>
+          {matchedAddress && <p className="mt-0.5 text-muted-foreground">{matchedAddress}</p>}
+          {precision === "coords" && <p className="mt-0.5 text-muted-foreground">Resolved from your device location.</p>}
+        </div>
+      </div>
+    );
+  }
+  if (precision === "split_zip") {
+    return (
+      <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <div className="flex-1">
+          <p className="font-semibold text-amber-700 dark:text-amber-400">
+            This ZIP spans {splitDistricts?.length ?? "multiple"} congressional districts
+            {splitDistricts && splitDistricts.length > 0 && ` (${splitDistricts.map((d) => `${state}-${d}`).join(", ")})`}
+          </p>
+          <p className="mt-0.5 text-muted-foreground">
+            Showing the dominant district. For an exact match,{" "}
+            <button onClick={onSwitchToAddress} className="font-semibold underline underline-offset-2 hover:text-foreground">
+              enter your full street address
+            </button>.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  // zip_single
+  return (
+    <div className="flex items-start gap-2 rounded-xl border border-border/60 bg-card p-3 text-xs">
+      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+      <div>
+        <p className="font-semibold">ZIP match {label && `— ${label}`}</p>
+        <p className="mt-0.5 text-muted-foreground">
+          This ZIP maps to a single congressional district.
+        </p>
+      </div>
     </div>
   );
 }
