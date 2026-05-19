@@ -61,7 +61,7 @@ export const LibraryScreen = () => {
     <div className="flex h-full flex-col">
       <header className="px-5 pt-12 pb-3">
         <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-          Library
+          Civipedia
         </p>
         <h1 className="font-display text-2xl font-bold leading-tight">
           Learn, register, explore
