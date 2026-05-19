@@ -19,7 +19,10 @@ import { CopyrightFooter } from "@/components/CopyrightFooter";
 import { PhoneFrame } from "@/components/PhoneFrame";
 import { FeedApp } from "@/feed/FeedApp";
 import { FindMyReps } from "@/components/FindMyReps";
+import { LaunchNotifyForm } from "@/components/LaunchNotifyForm";
 import heroPhoto from "@/assets/hero-citizen.jpg";
+import appStoreBadge from "@/assets/app-store-badge.svg";
+import googlePlayBadge from "@/assets/google-play-badge.svg";
 
 const features = [
   {
@@ -173,6 +176,38 @@ const Index = () => {
               </Link>
             </div>
 
+            {/* App store badges */}
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <a
+                href="#"
+                data-placeholder="true"
+                aria-label="Download CivIQ on the App Store (coming soon)"
+                className="inline-block transition hover:translate-y-[-1px]"
+              >
+                <img
+                  src={appStoreBadge}
+                  alt="Download on the App Store"
+                  width={180}
+                  height={60}
+                  className="h-12 w-auto"
+                />
+              </a>
+              <a
+                href="#"
+                data-placeholder="true"
+                aria-label="Get CivIQ on Google Play (coming soon)"
+                className="inline-block transition hover:translate-y-[-1px]"
+              >
+                <img
+                  src={googlePlayBadge}
+                  alt="Get it on Google Play"
+                  width={180}
+                  height={60}
+                  className="h-12 w-auto"
+                />
+              </a>
+            </div>
+
             {/* Quick stats strip */}
             <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
               {stats.map((s) => (
@@ -207,6 +242,9 @@ const Index = () => {
           </motion.div>
         </div>
       </section>
+
+      {/* LAUNCH NOTIFY */}
+      <LaunchNotifyForm />
 
       {/* SOCIAL PROOF MARQUEE */}
       <section className="border-y border-border/40 bg-muted/30 py-6">
@@ -511,6 +549,52 @@ const Index = () => {
             <p className="font-display text-base italic text-background/60">
               "Democracy only works when people are informed. CivIQ makes that possible."
             </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ABOUT */}
+      <section id="about" className="border-t border-border/40 bg-muted/30 py-20">
+        <div className="container">
+          <div className="mx-auto max-w-4xl">
+            <div className="text-center">
+              <p className="text-xs font-semibold uppercase tracking-widest text-secondary">
+                About
+              </p>
+              <h2 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl text-balance">
+                The founder behind CivIQ
+              </h2>
+            </div>
+
+            <div className="mt-12 grid items-center gap-10 md:grid-cols-[auto_1fr]">
+              {/* Photo placeholder */}
+              <div
+                role="img"
+                aria-label="Cameron Cannon, Founder of CivIQ"
+                className="mx-auto flex h-[200px] w-[200px] items-center justify-center rounded-full border border-border bg-card shadow-sm"
+              >
+                <span className="font-display text-5xl font-bold text-muted-foreground">
+                  CC
+                </span>
+              </div>
+
+              <div className="text-center md:text-left">
+                <h3 className="font-display text-2xl font-bold">Cameron Cannon</h3>
+                <p className="mt-1 text-sm font-medium uppercase tracking-wider text-accent">
+                  Founder &amp; CEO
+                </p>
+                <p className="mt-4 text-base text-muted-foreground text-balance">
+                  Cameron founded CivIQ to give Gen Z the civic tools their generation
+                  actually deserves. He's building the first mobile-native home for vote
+                  tracking, nonpartisan news, and civic education — from Atlanta.
+                </p>
+                <p className="mt-6 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground md:justify-start">
+                  <span>Built in Atlanta, GA</span>
+                  <span aria-hidden>·</span>
+                  <span>Brillionaire Ventures LLC</span>
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>

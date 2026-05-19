@@ -13,6 +13,7 @@ import PoliticianDetail from "./pages/PoliticianDetail.tsx";
 import News from "./pages/News.tsx";
 import Terms from "./pages/Terms.tsx";
 import Privacy from "./pages/Privacy.tsx";
+import Press from "./pages/Press.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import LibraryHome from "./pages/library/LibraryHome.tsx";
 import FoundingDocuments from "./pages/library/FoundingDocuments.tsx";
@@ -40,6 +41,7 @@ const App = () => (
           <Route path="/news" element={<News />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/press" element={<Press />} />
           <Route path="/library" element={<LibraryHome />} />
           <Route path="/library/documents" element={<FoundingDocuments />} />
           <Route path="/library/structure" element={<GovernmentStructure />} />
