@@ -107,6 +107,8 @@ export const TrackScreen = () => {
 
       {/* Scrollable content */}
       <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-5 pb-24">
+        <NewContentBanner count={pendingCount} label="vote" onTap={onBannerTap} />
+
         {/* Contact */}
         <section>
           <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
