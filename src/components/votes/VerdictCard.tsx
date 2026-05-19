@@ -168,21 +168,25 @@ const TallyBar = ({
   pct: number;
   tone: "success" | "destructive";
   animated: boolean;
-}) => (
-  <div className="rounded-lg border border-border bg-background p-2">
-    <div className="flex items-baseline justify-between">
-      <span className={`text-[10px] font-bold uppercase tracking-wider text-${tone}`}>{label}</span>
-      <span className="font-display text-base font-bold tabular-nums">{count}</span>
+}) => {
+  const textCls = tone === "success" ? "text-success" : "text-destructive";
+  const barCls = tone === "success" ? "bg-success" : "bg-destructive";
+  return (
+    <div className="rounded-lg border border-border bg-background p-2">
+      <div className="flex items-baseline justify-between">
+        <span className={`text-[10px] font-bold uppercase tracking-wider ${textCls}`}>{label}</span>
+        <span className="font-display text-base font-bold tabular-nums">{count}</span>
+      </div>
+      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <div
+          className={`h-full rounded-full ${barCls} transition-[width] duration-700 ease-out`}
+          style={{ width: animated ? `${pct}%` : "0%" }}
+        />
+      </div>
+      <p className="mt-1 text-[10px] text-muted-foreground tabular-nums">{pct.toFixed(0)}%</p>
     </div>
-    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-      <div
-        className={`h-full rounded-full bg-${tone} transition-[width] duration-700 ease-out`}
-        style={{ width: animated ? `${pct}%` : "0%" }}
-      />
-    </div>
-    <p className="mt-1 text-[10px] text-muted-foreground tabular-nums">{pct.toFixed(0)}%</p>
-  </div>
-);
+  );
+};
 
 const ActionBtn = ({
   icon: Icon,
