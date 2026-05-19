@@ -47,15 +47,40 @@ export const NewsScreen = () => {
   const [cat, setCat] = useState<(typeof categories)[number]>("All");
   useDemo();
   const scrollRef = useRef<HTMLUListElement>(null);
+  const { items: liveArticles, pendingCount, applyPending, status } = useRealtimeFeed<LiveArticle>({
+    table: "news_articles",
+    orderBy: "created_at",
+    cacheKey: "news_articles",
+    limit: 50,
+  });
 
-  const filtered = cat === "All" ? news : news.filter((n) => n.category === cat);
+  const liveAsFeed = liveArticles.map((a) => ({
+    id: a.id,
+    source: a.source,
+    headline: a.title,
+    summary: a.summary ?? "",
+    url: a.url,
+    category: (a.category ?? "Politics") as any,
+    readMinutes: 3,
+    publishedAt: a.published_at ?? a.created_at,
+  }));
+  const combined = [...liveAsFeed, ...news];
+  const filtered = cat === "All" ? combined : combined.filter((n) => n.category === cat);
+
+  const scrollToTop = () => {
+    applyPending();
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div className="flex h-full flex-col">
       <header className="px-5 pt-12 pb-2">
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-          Newsroom
-        </p>
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            Newsroom
+          </p>
+          <LiveIndicator status={status} />
+        </div>
         <h1 className="font-display text-2xl font-bold leading-tight">
           Today's politics, no spin
         </h1>
