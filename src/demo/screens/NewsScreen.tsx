@@ -30,9 +30,8 @@ const fmtDate = (iso: string) => {
 
 export const NewsScreen = () => {
   const [cat, setCat] = useState<(typeof categories)[number]>("All");
-  const { registerScrollContainer } = useDemo();
+  useDemo();
   const scrollRef = useRef<HTMLUListElement>(null);
-  useEffect(() => registerScrollContainer("news", scrollRef), [registerScrollContainer]);
 
   const filtered = cat === "All" ? news : news.filter((n) => n.category === cat);
 
