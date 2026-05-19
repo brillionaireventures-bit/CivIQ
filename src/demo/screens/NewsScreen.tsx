@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { news, type BillCategory } from "@/data/civiq";
+import { useDemo } from "../DemoContext";
 
 const categories: ("All" | BillCategory)[] = [
   "All",
@@ -29,6 +30,9 @@ const fmtDate = (iso: string) => {
 
 export const NewsScreen = () => {
   const [cat, setCat] = useState<(typeof categories)[number]>("All");
+  const { registerScrollContainer } = useDemo();
+  const scrollRef = useRef<HTMLUListElement>(null);
+  useEffect(() => registerScrollContainer("news", scrollRef), [registerScrollContainer]);
 
   const filtered = cat === "All" ? news : news.filter((n) => n.category === cat);
 
@@ -61,7 +65,7 @@ export const NewsScreen = () => {
       </div>
 
       {/* List */}
-      <ul className="flex-1 space-y-2 overflow-y-auto px-3 pb-24">
+      <ul ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto px-3 pb-24">
         {filtered.map((n) => (
           <li key={n.id}>
             <a

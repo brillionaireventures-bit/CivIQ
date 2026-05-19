@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { ArrowLeft, Bell, Phone, Globe, Mail, Twitter, Check, Instagram, Facebook, Youtube, Building2, MapPin } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import {
@@ -15,7 +16,9 @@ const positionStyle = {
 } as const;
 
 export const TrackScreen = () => {
-  const { selectedRepId, setSelectedRepId, trackedRepIds, toggleTrack } = useDemo();
+  const { selectedRepId, setSelectedRepId, trackedRepIds, toggleTrack, registerScrollContainer } = useDemo();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => registerScrollContainer("track", scrollRef), [registerScrollContainer]);
   const rep = selectedRepId ? getRep(selectedRepId) : getRep("r1");
   if (!rep) return null;
   const repVotes = getVotesForRep(rep.id);
@@ -84,7 +87,7 @@ export const TrackScreen = () => {
       </header>
 
       {/* Scrollable content */}
-      <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-24">
+      <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-5 pb-24">
         {/* Contact */}
         <section>
           <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
