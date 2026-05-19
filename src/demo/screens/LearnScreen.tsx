@@ -1,18 +1,13 @@
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2, Clock, Sparkles, ScrollText, Building2, Crown, BookOpen, Clock as ClockIcon, Users } from "lucide-react";
-
-const civipediaSections = [
-  { href: "/library/documents", title: "Founding Documents", desc: "Constitution, Bill of Rights, Declaration", icon: ScrollText },
-  { href: "/library/structure", title: "Government Structure", desc: "Three branches & how a bill becomes law", icon: Building2 },
-  { href: "/library/presidents", title: "Presidents", desc: "Washington to today", icon: Crown },
-  { href: "/library/policies", title: "Policy Center", desc: "Live executive orders & policy", icon: BookOpen },
-  { href: "/library/timeline", title: "U.S. Timeline", desc: "Key events in American history", icon: ClockIcon },
-  { href: "/library/directory", title: "Directory", desc: "Current officials, all branches", icon: Users },
-];
+import { ArrowLeft, CheckCircle2, Clock, Sparkles } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import { guides } from "@/data/civiq";
 
-export const LearnScreen = () => {
+/**
+ * Reusable guide list — used by LibraryScreen Section A.
+ * Renders the list of daily civic guides and routes to the detail view on tap.
+ */
+export const GuideList = () => {
   const {
     selectedGuideId,
     setSelectedGuideId,
@@ -27,36 +22,26 @@ export const LearnScreen = () => {
       <GuideDetail
         guide={guide}
         onBack={() => setSelectedGuideId(null)}
-        onComplete={() => {
-          markGuideComplete(guide.id);
-        }}
+        onComplete={() => markGuideComplete(guide.id)}
       />
     );
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="px-5 pt-12 pb-3">
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-          Learn
-        </p>
-        <h1 className="font-display text-2xl font-bold leading-tight">
-          Civic literacy, in 5 minutes
-        </h1>
-        <div className="mt-3 flex items-center gap-2 rounded-xl bg-gold p-3">
-          <Sparkles className="h-5 w-5 text-accent-foreground" />
-          <div>
-            <p className="text-xs font-bold text-accent-foreground">
-              {completedGuides.length} of {guides.length} guides complete
-            </p>
-            <p className="text-[11px] text-accent-foreground/80">
-              Earn your CivIQ badge at 6/6
-            </p>
-          </div>
+    <div>
+      <div className="mb-3 flex items-center gap-2 rounded-xl bg-gold p-3">
+        <Sparkles className="h-5 w-5 text-accent-foreground" />
+        <div>
+          <p className="text-xs font-bold text-accent-foreground">
+            {completedGuides.length} of {guides.length} guides complete
+          </p>
+          <p className="text-[11px] text-accent-foreground/80">
+            Earn your CivIQ badge at {guides.length}/{guides.length}
+          </p>
         </div>
-      </header>
+      </div>
 
-      <ul className="flex-1 space-y-2 overflow-y-auto px-3 pb-24">
+      <ul className="space-y-2">
         {guides.map((g) => {
           const done = completedGuides.includes(g.id);
           return (
@@ -82,40 +67,6 @@ export const LearnScreen = () => {
             </li>
           );
         })}
-
-        {/* Civipedia */}
-        <li className="px-1 pt-5">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-accent">
-            Civipedia · American Democracy Reference
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {civipediaSections.map(({ href, title, desc, icon: Icon }) => (
-              <a
-                key={href}
-                href={href}
-                className="rounded-xl border border-border/60 bg-card p-3 transition hover:border-accent/60 hover:shadow-soft"
-              >
-                <Icon className="h-4 w-4 text-accent" />
-                <p className="mt-2 text-[12px] font-semibold leading-tight">{title}</p>
-                <p className="mt-0.5 text-[10px] text-muted-foreground line-clamp-2">{desc}</p>
-              </a>
-            ))}
-          </div>
-        </li>
-
-        {/* Legal */}
-        <li className="px-2 pt-4">
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Legal
-          </p>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-            <a href="/terms" target="_blank" rel="noreferrer" className="underline">Terms of Service</a>
-            <a href="/privacy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>
-          </div>
-          <p className="mt-2 text-[10px] text-muted-foreground">
-            © 2026 Brillionaire Ventures. CivIQ™ is a trademark of Brillionaire Ventures.
-          </p>
-        </li>
       </ul>
     </div>
   );
@@ -138,8 +89,8 @@ const GuideDetail = ({
   const currentQ = guide.quiz[qIndex];
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="px-5 pt-12 pb-2">
+    <div className="flex flex-col">
+      <header className="px-1 pb-2">
         <button
           onClick={onBack}
           className="mb-2 inline-flex items-center gap-1 text-xs text-muted-foreground"
@@ -159,7 +110,7 @@ const GuideDetail = ({
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-5 pb-24">
+      <div className="pt-3">
         {stage === "reading" && (
           <div className="space-y-3">
             {guide.sections.map((s) => (
@@ -259,3 +210,6 @@ const GuideDetail = ({
     </div>
   );
 };
+
+// Back-compat export kept in case anything still imports LearnScreen by name.
+export const LearnScreen = GuideList;

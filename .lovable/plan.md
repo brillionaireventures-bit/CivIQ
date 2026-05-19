@@ -1,131 +1,132 @@
-# Feed-First Home Screen — Plan
+# Plan: URL audit + 5-tab nav + Home restructure
 
-## Scope clarification (please confirm)
-
-There is currently no "Home" tab in the demo app. The bottom nav today is:
-**Feed · Discover · Votes · News · Learn · You**
-
-The "Feed" tab embeds the standalone CivIQ Feed (the social/posting app). The behavior you describe — For You / Votes / News tabs with mixed news + vote + civic-fact cards, top bar with logo/bell/avatar — is a different surface.
-
-**Assumption used in this plan:** Add a new **Home** tab as the *first* item in the demo bottom nav (left of Feed) and make it the default landing tab. The existing Feed, Discover, Votes, News, Learn, You tabs stay untouched. If instead you want this to **replace** Discover (or replace the existing Feed tab), say so and I'll adjust.
-
-Nothing on the marketing landing page (`/`), the standalone `/feed` route, or any other screen will be touched.
+Three updates, scoped to the demo app (`src/demo/*`) and global metadata. No design tokens or data files change.
 
 ---
 
-## What gets built
+## Update 1 — Website URL audit
 
-### 1. New screen: `src/demo/screens/HomeScreen.tsx`
+A repo-wide search for `civiqdemo.lovable.app`, `civiforus.com`, and any `*.lovable.app` references in source returned **zero matches**. `index.html` and `CopyrightFooter.tsx` already use the correct domain (or no domain at all). Nothing to replace today.
 
-Layout, top to bottom:
+**Action:** Add `civiqforus.com` in two places where the URL is currently missing but expected by your spec:
+- `src/components/CopyrightFooter.tsx` — add `civiqforus.com` next to the © line.
+- New Home footer block (see Update 3, Block 6) — small text `civiqforus.com` + © line.
 
-**A. Top bar** (sticky)
-- Left: CivIQ `<Logo />` (icon + wordmark, existing component)
-- Right: notification `Bell` icon button, then circular avatar button (uses the demo user initials/placeholder)
-- No visible search input
-- Tapping the bell OR a small `Search` icon (added next to the bell) opens a full-screen **SearchOverlay** (see section 4)
+If you know of a specific place still showing `civiqdemo.lovable.app` (e.g. an exported video end card, a PDF, a Figma frame), tell me where and I'll handle it — it's not in the codebase.
 
-**B. Tab strip** (sticky, directly under top bar)
-- Three pills/underline tabs: **For You** (default) · **Votes** · **News**
-- Twitter-style: tapping switches feed instantly, active tab gets accent underline + bold label
-- Local component state (`useState<"foryou"|"votes"|"news">`)
+**Files edited:** `src/components/CopyrightFooter.tsx`
 
-**C. Scrollable feed**
-- Vertical list of cards rendered from a single `feedItems` array
-- Tab filter: For You = all card types interleaved; Votes = vote cards only; News = news cards only
-- **Pull-to-refresh**: simple touch-pull handler on the scroll container that re-shuffles/reloads (visual spinner at top while "loading")
-- **Infinite scroll**: `IntersectionObserver` on a sentinel div at the bottom appends the next batch from a generator function
+---
 
-### 2. Three card components (in `src/demo/components/feed-cards/`)
+## Update 2 — Consolidate bottom nav to 5 tabs
 
-All use existing semantic tokens (`bg-card`, `border-border`, `text-foreground`, `text-muted-foreground`, `text-accent`, `text-secondary`, `text-success`, `text-destructive`). No new colors.
+Current nav (7 tabs): Home · Feed · Discover · Votes · News · Learn · You
+Target nav (5 tabs): **Home · Discover · Votes · News · Library**
 
-- **`NewsCard.tsx`**
-  - Top row: source name + relative time (left), `ExternalLink` icon (right)
-  - Bold headline (`font-display`, 2-line clamp)
-  - 2-line summary (`text-muted-foreground`, line-clamp-2)
-  - Bottom row: category badge (rounded pill, muted bg) + `Share2` icon button
-  - Whole card is `<a target="_blank" rel="noopener">` to article URL
-  - Data source: existing `news` array from `@/data/civiq`
+Dropped tabs and their fates:
+- **Feed** (the embedded CivIQ social/posting app) — removed from demo bottom nav. Still reachable at the standalone `/feed` route.
+- **Learn** — folded into the new **Library** tab as Section A.
+- **You** (Profile) — removed from bottom nav. Profile becomes a top-right avatar action (already present on HomeScreen header) that opens the existing `ProfileScreen` as an overlay/modal.
 
-- **`VoteCard.tsx`**
-  - Top row: "VOTE" pill label + date (left)
-  - Politician name (with party dot)
-  - Large **Yea** / **Nay** badge in party color (uses existing `partyBgClass` / `success`/`destructive` tokens)
-  - Bill name (bold) + plain-English description (2 lines)
-  - "View Full Vote" ghost button at bottom
-  - Tap card → `setTab("track")` + `setSelectedRepId(rep.id)` (existing demo context actions)
-  - Data source: existing `votes` + `representatives` from `@/data/civiq`
+### New Library tab (`src/demo/screens/LibraryScreen.tsx`)
 
-- **`CivicFactCard.tsx`**
-  - Gold accent treatment: `border-accent/40 bg-accent/5`, accent-colored small label "CIVIC FACT"
-  - Short fact/statistic (large display number or bold one-liner)
-  - One line of CivIQ context (muted)
-  - Optional "Take the Quiz" button → `setTab("learn")`
-  - Data source: new small static array `civicFacts` defined inline in the screen file (~6 items, e.g. "74% of Americans don't know how their rep voted")
+Single scrollable screen with a sticky sub-tab strip (4 sections):
 
-### 3. For You ordering algorithm
+- **A. Learn** — reuses the existing daily-guide list + quiz flow from `LearnScreen.tsx` (the section will import and render the guide list directly; the `civipediaSections` grid is removed from Learn since it now lives under Section C).
+- **B. Elections** — new section. TurboVote iframe embed (`https://turbovote.org`), election countdown card (static demo data: next election date, registration deadline, early voting window, polling place finder link to `https://www.vote.gov/`), and link cards to vote.gov.
+- **C. Library Reference** — the 6-card grid currently inside LearnScreen (`/library/documents`, `/structure`, `/presidents`, `/policies`, `/timeline`, `/directory`). These remain `react-router` links to existing `/library/*` pages.
+- **D. Resources** — new section. External link list: vote.gov, Congress.gov, FactCheck.org, Ballotpedia, GovTrack, OpenSecrets, PolitiFact. Each row: site name, one-line description, `ExternalLink` icon, opens in new tab.
 
-In a `buildForYouFeed()` helper inside `HomeScreen.tsx`:
+### Tab bar changes
+
+`src/demo/TabBar.tsx`:
+- New tabs array: `Home (Home) · Discover (Compass) · Votes (Vote) · News (Newspaper) · Library (Library)`.
+- Remove `feed`, `learn`, `profile` entries.
+
+`src/demo/DemoContext.tsx`:
+- `DemoTab` becomes `"home" | "discover" | "track" | "news" | "library"`.
+- Keep `profile` reachable via `setTab("profile")`-style state OR convert profile to a local overlay state on HomeScreen (cleaner). I'll use a local `profileOpen` state on HomeScreen rather than a tab id, and drop `profile` from `DemoTab`.
+
+`src/demo/DemoApp.tsx`:
+- Switch table renders: home, discover, track, news, library.
+- Remove the `feed` and `learn` branches; remove the `profile` branch (replaced by HomeScreen overlay).
+
+### Cross-screen "back to home" guarantee
+
+Every secondary screen already either lives in a tab (no nav needed) or has internal back state. Verify and add a small back button on the LibraryScreen sub-section detail views if any are pushed.
+
+**Files added:** `src/demo/screens/LibraryScreen.tsx`
+**Files edited:** `src/demo/TabBar.tsx`, `src/demo/DemoContext.tsx`, `src/demo/DemoApp.tsx`, `src/demo/screens/LearnScreen.tsx` (export guide-list sub-component for reuse; remove civipedia grid from inside it)
+
+---
+
+## Update 3 — Restructure Home screen to video-script flow
+
+Rewrite `src/demo/screens/HomeScreen.tsx` into the six blocks below, top to bottom. Existing card components (`NewsCard`, `VoteCard`, `CivicFactCard`) and the `SearchOverlay` are kept and reused.
 
 ```text
-loop until items exhausted:
-  1. push next news item (sorted by publishedAt desc)
-  2. push next vote item from a rep matching the user's ZIP (fallback: any rep)
-  3. push next civic fact (cycles through the small array)
+┌──────────────────────────────────────────┐
+│ BLOCK 1  Header                          │
+│  CivIQ logo (L)         🔔 bell (R)      │
+│  "Track your reps. Stay informed.        │
+│   Take action."                          │
+├──────────────────────────────────────────┤
+│ BLOCK 2  Find My Representatives         │
+│  [ Enter your ZIP code      ] [ Find ]   │
+│  → after submit: Federal / State / Local │
+├──────────────────────────────────────────┤
+│ BLOCK 3  Tabs                            │
+│  [ For You ] [ Votes ] [ News ]          │
+├──────────────────────────────────────────┤
+│ BLOCK 4  Mixed Feed (rotation)           │
+│  NewsCard → VoteCard → CivicFactCard …   │
+├──────────────────────────────────────────┤
+│ BLOCK 5  Stats strip                     │
+│  [Bills]   [Votes Tracked]  [Members]    │
+├──────────────────────────────────────────┤
+│ BLOCK 6  Footer                          │
+│  civiqforus.com                          │
+│  © 2026 Brillionaire Ventures            │
+└──────────────────────────────────────────┘
 ```
 
-User ZIP comes from existing `useDemo()` context if present; otherwise default to `30314` (Atlanta) consistent with current Discover demo. ZIP→rep filtering reuses the `representatives` demo list filtered by `state`/`district` heuristic — no new API calls.
+### Block-by-block detail
 
-### 4. Search overlay
+- **Block 1 — Header.** Logo left, bell icon right (opens `SearchOverlay`/notifications). Tagline `<p>` directly under the logo using existing muted-foreground text style. Profile avatar moves to a small button next to the bell (opens `ProfileScreen` as a sheet/modal since it's no longer a tab). Sticky.
+- **Block 2 — Find My Reps.** Reuse the existing `FindMyReps` component from `src/components/FindMyReps.tsx`. Wrap in a `bg-card` rounded panel. Gold "Find" button uses the existing `accent` token. Results render directly below in Federal / State / Local groups (already implemented in that component). Each rep card taps through to `setSelectedRepId(...)` + `setTab("discover")` to open the RepIQ profile.
+- **Block 3 — Tabs.** Three pill/underline tabs (`For You` default, `Votes`, `News`) — same UI pattern as current HomeScreen, kept inline (not sticky now, since the page is one long scroll with Blocks 5 + 6 below the feed).
+- **Block 4 — Mixed Feed.** Same interleaving algorithm already in HomeScreen: news (sorted recent first) → vote (GA-prioritized) → civic fact → repeat. `Votes` tab filters to vote cards only; `News` tab to news cards only. Vote card tap → opens RepIQ profile via `setSelectedRepId` + `setTab("discover")`. News card tap → opens article URL in new tab.
+  - Drop the current pull-to-refresh + infinite scroll on this page, since Blocks 5 + 6 must remain reachable. Replace with a fixed page-size list (e.g. 20 items) + "Load more" button to keep footer reachable. Alternative: keep infinite scroll and move Blocks 5 + 6 *above* the feed — let me know your preference; default plan uses **Load more**.
+- **Block 5 — Stats strip.** Three small `bg-card` stat cards in a row: `Bills This Session` (count from `bills` array), `Votes Tracked` (count from `votes`), `Members in Congress` (535 hard-coded or from `representatives.length`). Reuses existing typography tokens.
+- **Block 6 — Footer.** Small muted text: `civiqforus.com` and `© 2026 Brillionaire Ventures`. No links needed; this is just brand chrome.
 
-`src/demo/components/SearchOverlay.tsx` — full-screen modal:
-- Triggered by bell **or** search icon in the top bar
-- Has a search input (auto-focused), close `X` button
-- Searches across `representatives` + `bills` + `news` (existing arrays), shows grouped results
-- Close on result tap (and route to relevant screen via `setTab`)
-- This is intentionally lightweight — same patterns as existing `DiscoverScreen` search
+### What stays the same on Home
 
-### 5. Wire into the demo app
+- All existing colors, fonts, semantic tokens (navy `#0A0E1A` bg, blue `#1D6FE8` primary, gold `#F0A500` accent).
+- `SearchOverlay` component, all three feed card components, the For You algorithm.
+- Tap targets on vote/politician cards continue routing to `DiscoverScreen` with `selectedRepId` set so RepIQ profile opens.
 
-- `src/demo/DemoContext.tsx`: extend `DemoTab` union with `"home"`; default `tab` becomes `"home"`
-- `src/demo/DemoApp.tsx`: add `{tab === "home" && <HomeScreen />}` branch
-- `src/demo/TabBar.tsx`: add `{ id: "home", label: "Home", icon: Home }` as the **first** tab (using `Home` from lucide-react)
-
----
-
-## What is NOT changing
-
-- Marketing landing page (`src/pages/Index.tsx`) — untouched
-- Standalone `/feed` route and the CivIQ Feed app — untouched
-- Existing Feed, Discover, Votes (Track), News, Learn, You demo screens — untouched
-- Bottom nav styling/behavior — only one tab item appended at the start
-- Colors, fonts, design tokens — none added
-- Backend, data files, API integrations — none touched
+**Files edited:** `src/demo/screens/HomeScreen.tsx`
 
 ---
 
-## Files added
+## Complete file change list
 
-- `src/demo/screens/HomeScreen.tsx`
-- `src/demo/components/feed-cards/NewsCard.tsx`
-- `src/demo/components/feed-cards/VoteCard.tsx`
-- `src/demo/components/feed-cards/CivicFactCard.tsx`
-- `src/demo/components/SearchOverlay.tsx`
+**Added (1):**
+- `src/demo/screens/LibraryScreen.tsx`
 
-## Files edited
+**Edited (6):**
+- `src/components/CopyrightFooter.tsx` — add `civiqforus.com`
+- `src/demo/TabBar.tsx` — 5 tabs only
+- `src/demo/DemoContext.tsx` — narrow `DemoTab`, drop `feed`/`learn`/`profile`
+- `src/demo/DemoApp.tsx` — render new tab set; profile becomes overlay on Home
+- `src/demo/screens/LearnScreen.tsx` — split out guide list for reuse in Library Section A
+- `src/demo/screens/HomeScreen.tsx` — rewrite to 6-block video-script layout
 
-- `src/demo/DemoContext.tsx` (add `"home"` to `DemoTab`, default tab)
-- `src/demo/DemoApp.tsx` (render `HomeScreen`)
-- `src/demo/TabBar.tsx` (insert Home tab first)
+**Untouched:** all `/library/*` pages, `DiscoverScreen`, `TrackScreen`, `NewsScreen`, `ProfileScreen`, the standalone `/feed` app, marketing landing page, design tokens, data files, edge functions.
 
 ---
 
-## Open question
+## One decision needed
 
-**Where should the new Home tab live?**
-- (A) Add as new first tab — bottom nav becomes 7 items (Home · Feed · Discover · Votes · News · Learn · You). Default plan above.
-- (B) Replace the existing **Feed** tab (the embedded CivIQ social app moves out of the demo nav).
-- (C) Replace **Discover** (since Home subsumes search via the overlay).
-
-If you don't answer, I'll proceed with (A).
+For Block 4 on Home, do you want **(a)** infinite scroll with Blocks 5+6 moved above the feed, or **(b)** finite list with a "Load more" button so Stats + Footer stay below the feed as you specified? Default if no answer: **(b)**.

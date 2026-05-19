@@ -19,7 +19,7 @@ export const CivicFactCard = ({ fact }: { fact: CivicFact }) => {
       <p className="mt-1.5 text-sm text-muted-foreground">{fact.context}</p>
       {fact.quiz && (
         <button
-          onClick={() => setTab("learn")}
+          onClick={() => setTab("library")}
           className="mt-3 inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground"
         >
           Take the Quiz <ArrowRight className="h-3 w-3" />

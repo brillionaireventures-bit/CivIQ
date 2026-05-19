@@ -14,7 +14,7 @@ export const VoteCard = ({ vote, bill, rep }: Props) => {
   const isNay = vote.position === "Nay";
   const open = () => {
     setSelectedRepId(rep.id);
-    setTab("track");
+    setTab("discover");
   };
   return (
     <button
