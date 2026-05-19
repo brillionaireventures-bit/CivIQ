@@ -78,11 +78,27 @@ const interleave = (n: NewsItem[], v: VoteItem[], f: FactItem[]): Item[] => {
 
 const PAGE = 6;
 
+const TAB_ORDER: Tab[] = ["foryou", "votes", "news"];
+
 export const HomeScreen = () => {
   const [tab, setTab] = useState<Tab>("foryou");
   const [searchOpen, setSearchOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const { setProfileOpen } = useDemo();
+  const { setProfileOpen, registerScrollContainer } = useDemo();
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    registerScrollContainer("home", scrollRef);
+  }, [registerScrollContainer]);
+
+  const idx = TAB_ORDER.indexOf(tab);
+  const swipeInternal = (dir: 1 | -1) => {
+    const next = idx + dir;
+    if (next >= 0 && next < TAB_ORDER.length) {
+      setTab(TAB_ORDER[next]);
+      setPage(1);
+    }
+  };
 
   const data = useMemo(buildAll, []);
   const fullList: Item[] = useMemo(() => {
