@@ -92,6 +92,14 @@ export const HomeScreen = () => {
   const [page, setPage] = useState(1);
   const { setProfileOpen, registerScrollContainer } = useDemo();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { pendingCount: newsPending, applyPending: applyNews } = useRealtimeFeed<{ id: string; created_at: string }>({
+    table: "news_articles",
+    orderBy: "created_at",
+    cacheKey: "news_articles",
+    limit: 50,
+  });
+
+
 
   useEffect(() => {
     registerScrollContainer("home", scrollRef);
