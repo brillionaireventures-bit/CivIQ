@@ -243,6 +243,9 @@ const Index = () => {
         </div>
       </section>
 
+      {/* LAUNCH NOTIFY */}
+      <LaunchNotifyForm />
+
       {/* SOCIAL PROOF MARQUEE */}
       <section className="border-y border-border/40 bg-muted/30 py-6">
         <div className="container">
