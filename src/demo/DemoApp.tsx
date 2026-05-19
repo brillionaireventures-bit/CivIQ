@@ -3,20 +3,23 @@ import { DemoProvider, DemoTab, useDemo } from "./DemoContext";
 import { TabBar } from "./TabBar";
 import { DiscoverScreen } from "./screens/DiscoverScreen";
 import { TrackScreen } from "./screens/TrackScreen";
-import { NewsScreen } from "./screens/NewsScreen";
 import { LibraryScreen } from "./screens/LibraryScreen";
-import { ProfileScreen } from "./screens/ProfileScreen";
 import { HomeScreen } from "./screens/HomeScreen";
-import { X } from "lucide-react";
+import { FeedTabScreen } from "./screens/FeedTabScreen";
+import { ProfilePanel } from "./components/ProfilePanel";
+import { ComposeFAB } from "./components/ComposeFAB";
+import { ComposeSheet } from "./components/ComposeSheet";
+import { TopAvatar } from "./components/TopAvatar";
 import { SwipeNavigator } from "@/components/SwipeNavigator";
 import { EdgeArrow } from "@/components/EdgeArrow";
 import { SwipeHint } from "@/components/SwipeHint";
+import { FeedProvider } from "@/feed/FeedContext";
 import { cn } from "@/lib/utils";
 
-const TAB_ORDER: DemoTab[] = ["home", "discover", "track", "news", "library"];
+const TAB_ORDER: DemoTab[] = ["home", "feed", "discover", "track", "library"];
 
 const ScreenSwitcher = () => {
-  const { tab, setTab, profileOpen, setProfileOpen } = useDemo();
+  const { tab, setTab } = useDemo();
   const prevTab = useRef<DemoTab>(tab);
   const [anim, setAnim] = useState<"in-right" | "in-left" | null>(null);
 
@@ -50,9 +53,9 @@ const ScreenSwitcher = () => {
           )}
         >
           {tab === "home" && <HomeScreen />}
+          {tab === "feed" && <FeedTabScreen />}
           {tab === "discover" && <DiscoverScreen />}
           {tab === "track" && <TrackScreen />}
-          {tab === "news" && <NewsScreen />}
           {tab === "library" && <LibraryScreen />}
         </div>
 
@@ -64,18 +67,10 @@ const ScreenSwitcher = () => {
 
       {tab === "home" && <SwipeHint />}
 
-      {profileOpen && (
-        <div className="absolute inset-0 z-50 flex flex-col bg-background">
-          <button
-            onClick={() => setProfileOpen(false)}
-            className="absolute right-4 top-12 z-10 rounded-full bg-background/80 p-2 text-foreground backdrop-blur"
-            aria-label="Close profile"
-          >
-            <X className="h-5 w-5" />
-          </button>
-          <ProfileScreen />
-        </div>
-      )}
+      <TopAvatar />
+      <ComposeFAB />
+      <ComposeSheet />
+      <ProfilePanel />
 
       <style>{`
         @keyframes slideInRight {
@@ -93,9 +88,11 @@ const ScreenSwitcher = () => {
 
 export const DemoApp = () => (
   <DemoProvider>
-    <div className="relative h-full w-full bg-background text-foreground">
-      <ScreenSwitcher />
-      <TabBar />
-    </div>
+    <FeedProvider>
+      <div className="relative h-full w-full bg-background text-foreground">
+        <ScreenSwitcher />
+        <TabBar />
+      </div>
+    </FeedProvider>
   </DemoProvider>
 );
