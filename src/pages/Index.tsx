@@ -2,22 +2,20 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
-  Award,
   CheckCircle2,
-  MessageCircle,
+  Compass,
+  Home as HomeIcon,
+  Library,
+  MessageSquare,
   Quote,
-  Scale,
-  ShieldCheck,
   Sparkles,
-  TrendingUp,
-  Users,
   Vote,
   X as XIcon,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { CopyrightFooter } from "@/components/CopyrightFooter";
 import { PhoneFrame } from "@/components/PhoneFrame";
-import { FeedApp } from "@/feed/FeedApp";
+import { DemoApp } from "@/demo/DemoApp";
 import { FindMyReps } from "@/components/FindMyReps";
 import { LaunchNotifyForm } from "@/components/LaunchNotifyForm";
 import heroPhoto from "@/assets/hero-citizen.jpg";
@@ -26,40 +24,29 @@ import googlePlayBadge from "@/assets/google-play-badge.svg";
 
 const features = [
   {
-    icon: MessageCircle,
-    title: "Civic-first social feed",
-    body:
-      "A Twitter-style feed where every post can attach a real congressional vote — debate ideas with receipts, not vibes.",
+    icon: HomeIcon,
+    title: "Home Feed",
+    body: "Your live civic dashboard — votes, news, and reps from your district, in one place.",
   },
   {
-    icon: Award,
-    title: "Civic Index credibility score",
-    body:
-      "Earn points by passing civic-knowledge quizzes. Higher tier = higher in the feed. Newcomers start at the bottom.",
+    icon: MessageSquare,
+    title: "CivIQ Feed",
+    body: "A social feed where every post can attach a real congressional vote. Debate with receipts, not vibes.",
   },
   {
-    icon: Scale,
-    title: "Political outlook badges",
-    body:
-      "Set your stances on 8 issues + a values quiz. Every post shows where the author is coming from — no more guessing.",
-  },
-  {
-    icon: Users,
-    title: "Disagree constructively",
-    body:
-      "Agree, Disagree, Reply, or flag for missing context. Replies surface different viewpoints, not echo chambers.",
+    icon: Compass,
+    title: "Discover",
+    body: "Find your reps in seconds — by address, ZIP, or location — and follow the ones who speak for you.",
   },
   {
     icon: Vote,
-    title: "Vote-context attachments",
-    body:
-      "Pin a real bill to your post — CHIPS Act, IRA, Student Loan Relief — with how your rep voted and the final result.",
+    title: "Votes",
+    body: "Track every roll-call vote in Congress with plain-English summaries and district-impact callouts.",
   },
   {
-    icon: ShieldCheck,
-    title: "Built-in guardrails",
-    body:
-      "Posts flagged 3+ times get a warning label. Knowledge gates, not deletion — a healthier civic conversation.",
+    icon: Library,
+    title: "Civipedia",
+    body: "Learn how democracy works — founding docs, structure, presidents, policy, and a U.S. timeline.",
   },
 ];
 
