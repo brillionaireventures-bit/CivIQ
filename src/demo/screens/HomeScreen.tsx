@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, MapPin, Loader2, ExternalLink } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { SwipeNavigator } from "@/components/SwipeNavigator";
 import { useDemo } from "../DemoContext";
 import {
   bills,
