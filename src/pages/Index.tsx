@@ -342,10 +342,11 @@ const Index = () => {
 
         <div className="mt-10 flex justify-center">
           <Link
-            to="/feed"
-            className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-glow transition hover:translate-y-[-1px]"
+            to="/demo"
+            className="inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-base font-semibold shadow-glow transition hover:translate-y-[-1px]"
+            style={{ background: "#F0A500", color: "#0b1530" }}
           >
-            Open CivIQ Feed <ArrowRight className="h-4 w-4" />
+            Try CivIQ <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </section>
