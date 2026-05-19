@@ -17,6 +17,10 @@ import {
 import { NewsCard } from "../components/feed-cards/NewsCard";
 import { VoteCard } from "../components/feed-cards/VoteCard";
 import { CivicFactCard, type CivicFact } from "../components/feed-cards/CivicFactCard";
+import { VerdictCard } from "@/components/votes/VerdictCard";
+import { DistrictImpactCallout } from "@/components/votes/DistrictImpactCallout";
+import { ReactionBar } from "@/components/votes/ReactionBar";
+import { DailyDigest } from "@/components/votes/DailyDigest";
 import { SearchOverlay } from "../components/SearchOverlay";
 import {
   fetchRepresentativesByZip,
@@ -184,9 +188,21 @@ export const HomeScreen = () => {
         >
         {/* BLOCK 4 — Mixed Feed */}
         <div className="space-y-3 px-4 pb-6 pt-3">
+          {tab === "votes" && <DailyDigest />}
           {visible.map((item) => {
             if (item.kind === "news") return <NewsCard key={item.key} article={item.article} />;
-            if (item.kind === "vote") return <VoteCard key={item.key} vote={item.vote} bill={item.bill} rep={item.rep} />;
+            if (item.kind === "vote") {
+              if (tab === "votes") {
+                return (
+                  <div key={item.key} className="space-y-2">
+                    <VerdictCard vote={item.vote} bill={item.bill} rep={item.rep} variant="feed" />
+                    <DistrictImpactCallout billId={item.bill.id} />
+                    <ReactionBar billId={item.bill.id} />
+                  </div>
+                );
+              }
+              return <VoteCard key={item.key} vote={item.vote} bill={item.bill} rep={item.rep} />;
+            }
             return <CivicFactCard key={item.key} fact={item.fact} />;
           })}
 

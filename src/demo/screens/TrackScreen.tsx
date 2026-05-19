@@ -8,12 +8,12 @@ import {
   partyName,
   representatives,
 } from "@/data/civiq";
-
-const positionStyle = {
-  Yea: "bg-success/15 text-success border-success/30",
-  Nay: "bg-destructive/15 text-destructive border-destructive/30",
-  Present: "bg-accent/20 text-accent-foreground border-accent/40",
-} as const;
+import { VerdictCard } from "@/components/votes/VerdictCard";
+import { DistrictImpactCallout } from "@/components/votes/DistrictImpactCallout";
+import { RepVotingPattern } from "@/components/votes/RepVotingPattern";
+import { RippleEffect } from "@/components/votes/RippleEffect";
+import { PromiseCheck } from "@/components/votes/PromiseCheck";
+import { ReactionBar } from "@/components/votes/ReactionBar";
 
 export const TrackScreen = () => {
   const { selectedRepId, setSelectedRepId, trackedRepIds, toggleTrack, registerScrollContainer } = useDemo();
@@ -106,45 +106,18 @@ export const TrackScreen = () => {
           <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Recent votes
           </h3>
-          <ul className="space-y-2">
+          <div className="space-y-3">
             {repVotes.map((v) => (
-              <li
-                key={v.id}
-                className="rounded-xl border border-border/60 bg-card p-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      {v.bill.number} · {v.bill.category}
-                    </p>
-                    <p className="mt-0.5 text-sm font-semibold leading-tight">
-                      {v.bill.title}
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${positionStyle[v.position]}`}
-                  >
-                    {v.position}
-                  </span>
-                </div>
-                <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">
-                  {v.bill.summary}
-                </p>
-                <div className="mt-2 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                  <span
-                    className={`inline-flex h-1.5 w-1.5 rounded-full ${
-                      v.bill.status === "Passed"
-                        ? "bg-success"
-                        : v.bill.status === "Failed"
-                        ? "bg-destructive"
-                        : "bg-accent"
-                    }`}
-                  />
-                  Bill {v.bill.status.toLowerCase()}
-                </div>
-              </li>
+              <div key={v.id} className="space-y-2">
+                <VerdictCard vote={v} bill={v.bill} rep={rep} variant="detail" />
+                <DistrictImpactCallout billId={v.billId} />
+                <PromiseCheck repId={rep.id} billId={v.billId} />
+                <RepVotingPattern repId={rep.id} category={v.bill.category} />
+                <RippleEffect billId={v.billId} />
+                <ReactionBar billId={v.billId} />
+              </div>
             ))}
-          </ul>
+          </div>
         </section>
 
         {/* Top funders */}
