@@ -1,85 +1,92 @@
-# Plan — Precision "Find My Rep" Search
+# CivIQ Unified App — 6-Change Plan
 
-## The accuracy problem
-
-The current `FindMyReps` component takes a **5-digit ZIP only**. That's the same approach house.gov uses, and it has a well-known failure: ~10% of U.S. ZIP codes span more than one congressional district, so ZIP-only lookups return the wrong rep for millions of voters who live near a district boundary.
-
-To beat house.gov on accuracy, we need to accept a **street address** (not just a ZIP) and geocode it to the exact coordinate, then resolve the coordinate to a single congressional district. The U.S. Census Geocoder already does this for free and is what authoritative tools use under the hood.
+Plan only. No files written, no credits used. Approve and I'll execute in one build pass.
 
 ---
 
-## What changes
+## Change 1 — Merge Feed into Unified Demo
 
-### 1. Frontend — `src/components/FindMyReps.tsx` (rewrite)
+**Goal:** One demo experience. No separate `/feed`.
 
-Replace the single ZIP input with a 3-field address form (still compact, still single-row on desktop):
+- New tab order in `src/demo/DemoContext.tsx` and `src/demo/TabBar.tsx`:
+  `home → feed → discover → track (Votes) → library (→ Civipedia)`
+- Create `src/demo/screens/FeedScreen.tsx` that **embeds the existing `FeedApp`** content (post list, composer logic, quizzes) but renders inside the demo shell — no separate provider/route at the page level.
+  - Lift `FeedProvider` into `DemoApp` so feed state coexists with `DemoContext`.
+  - Strip the inner onboarding gate (already shown at app-level) but keep quiz screens reachable via in-feed links.
+- `App.tsx`: keep `/feed` as a redirect to `/demo` for back-compat; remove from primary nav.
+- `src/pages/Index.tsx`: delete the **Open CivIQ Feed** button and the **Try the full app demo** button. Replace with one gold CTA → `/demo`:
+  ```
+  <Button variant="premium-gold">Try CivIQ →</Button>
+  ```
 
-```
-[ Street address                ] [ City   ] [ State ▼ ] [ ZIP ] [ Find ]
-```
+## Change 2 — Floating Compose Bubble
 
-- **Street** — required, free text, autocomplete `address-line1`, min 3 chars.
-- **City** — optional (Census can resolve without it if ZIP is present).
-- **State** — required dropdown, 50 states + DC + territories (5 with non-voting delegates).
-- **ZIP** — required, 5 digits.
-- **"Use ZIP only"** toggle link beneath the form — collapses back to the current ZIP-only UX for users who don't want to share an address. Clearly labels that ZIP-only "may be inaccurate for ~10% of addresses near district borders."
-- Browser **Geolocation** button ("Use my current location") — calls `navigator.geolocation`, sends lat/lng to the edge function, which uses the Census coordinate endpoint for an exact district. Most accurate path of all when the user grants permission.
-- Validation via `zod` (street ≥3 chars, ZIP `/^\d{5}(-\d{4})?$/`, state ∈ enum).
-- Loading skeleton + clear inline error states ("We couldn't match that address — double-check the street number and ZIP" / "This address spans more than one district — please add an apartment or unit number").
-- Results unchanged in structure (federal/state/local cards) but with a new precision badge:
-  - 🟢 **Exact match** — address geocoded to one district
-  - 🟡 **ZIP-only** — single-district ZIP, accurate but not address-verified
-  - 🟠 **Split ZIP** — multiple districts possible; shows the dominant one + a "Not your rep?" link that re-prompts for full address
+- New `src/demo/components/ComposeFAB.tsx`:
+  - 56×56 circle, `bg-[#F0A500]`, white `Pencil` icon (lucide), `fixed bottom-6 right-6`, `shadow-lg`, `z-40` (below modals, above tabbar — tabbar will get `z-30`).
+  - Hidden when `profileOpen`, `composeOpen`, or any sheet open (read from `DemoContext`).
+- New `src/demo/components/ComposeSheet.tsx`:
+  - Bottom sheet (shadcn `Sheet side="bottom"`), 280-char textarea, **vote receipt picker** (searchable list from `src/data/civiq.ts` votes), topic-tag input, gold "Post" button.
+  - Reuses post-creation logic currently in `src/feed/screens/ComposerScreen.tsx` (extract into `src/feed/composePost.ts` helper).
+- Remove Post/Compose entries from `TabBar.tsx` and from `feed/components/Shell.tsx`.
+- Mount `<ComposeFAB />` once in `DemoApp.tsx`.
 
-### 2. Edge function — `supabase/functions/civic-api/index.ts` (extend)
+## Change 3 — Rename Library → Civipedia
 
-Already has `geocodeAddress`, `censusByCoords`, and `zipLookup`. Three concrete improvements:
+- **Routes:** `/library/*` → `/civipedia/*` in `App.tsx`. Add 301-style `<Navigate>` redirects from old paths.
+- **Files:** rename `src/pages/library/` → `src/pages/civipedia/` and update imports.
+- **Component:** `src/demo/screens/LibraryScreen.tsx` → `CivipediaScreen.tsx`.
+- **Labels:** TabBar label "Library" → "Civipedia"; "Library Reference" header → "Civipedia Reference".
+- **Icon:** keep `Library` lucide icon (already an open-book/encyclopedia glyph) — no globe overlay needed; cheaper, same semantics. Flag in plan in case you'd rather have a custom SVG.
+- **Internal links:** grep `/library` across `src/` and replace; update breadcrumbs in `src/components/library/Breadcrumbs.tsx` (rename folder too).
+- **SEO:** update `index.html` sitemap hints and any JSON-LD link refs.
 
-1. **Structured address mode.** Accept `street`, `city`, `state`, `zip` separately and call the Census **`addressbatch`/`address`** endpoint (`https://geocoding.geo.census.gov/geocoder/geographies/address`) which is more accurate than `onelineaddress` because it uses parsed parts. Falls back to `onelineaddress` if the structured call returns no match.
-2. **Lat/lng mode.** Accept `lat` + `lon` (from browser geolocation) and call `censusByCoords` directly — bypasses any address ambiguity entirely.
-3. **Split-ZIP detection.** When the input is ZIP-only, query the Census `geographies/zipcodetabulationarea` endpoint and count distinct CDs intersecting that ZCTA. If `count > 1`, return `{ precision: "split_zip", possibleDistricts: [...] }` and let the frontend display the disclosure + prompt for address. Cache this per-ZIP in the edge function memory for 24 h.
-4. **Response envelope.** Always include `{ precision: "exact" | "zip_single" | "split_zip" | "coords", matchedAddress, state, district }` so the UI can show the right badge.
+## Change 4 — Profile Side Panel (right)
 
-No new external API calls — Census Geocoder is keyless and free. Geocodio (already in secrets) stays available as an automatic fallback if Census 5xx's.
+- Replace fullscreen profile takeover in `DemoApp.tsx` with shadcn `Sheet side="right"`, width `80vw` max-w 400px, dark navy bg, **1px gold left border** (`border-l border-[#F0A500]`).
+- New `src/demo/components/ProfilePanel.tsx` with three stacked sections:
+  1. **Identity** — avatar (initials fallback), display name, `@handle`, Civic Index score + tier badge + progress bar to next tier.
+  2. **Navigation** — links: My Profile, My Votes, Tracked Bills, Following, Leaderboard, Notifications (lucide icons User, Vote, Bookmark, Users, Trophy, Bell). Most route to existing screens; stub pages for Tracked Bills / Leaderboard / Notifications with "Coming soon" empty states.
+  3. **Settings** — Account, Notification Prefs, Privacy, Help, Terms (→ `/terms`), Sign Out.
+- Behavior: tap-outside closes (shadcn default), swipe-right-to-close via existing `SwipeNavigator`.
+- Avatar trigger persists top-right on every demo screen — move from per-screen headers into `DemoApp` shell.
 
-### 3. Optional address autocomplete — `MAPBOX_TOKEN` (already in secrets)
+## Change 5 — Marketing Homepage Update
 
-Use Mapbox Geocoding for **type-ahead suggestions** in the street field (US-only, address-level). Submitting still re-geocodes through Census for the authoritative district match — Mapbox is purely UX sugar so users don't typo. New file: `src/components/AddressAutocomplete.tsx`. If `MAPBOX_TOKEN` ever isn't available, the input gracefully degrades to a plain text field.
+In `src/pages/Index.tsx`:
+- **Hero headline:** `Democracy in your pocket.`
+- **Sub:** `Track your reps. Follow the votes. Post with receipts. Stay informed. Everything a civic citizen needs in one place.`
+- **CTA:** single gold `Try CivIQ →` button → `/demo`. Remove the Feed/Demo dual buttons.
+- **App preview section** below hero: `<PhoneFrame>` containing a looping screenshot/scroll of the unified feed (reuse existing `PhoneFrame` component; static screenshot acceptable v1, animated scroll v2).
+- **Features grid** rewritten to 5 cards matching tabs:
+  - Home Feed — Your live civic dashboard
+  - CivIQ Feed — Post with real vote receipts
+  - Discover — Find and follow your reps
+  - Votes — Track every congressional vote
+  - Civipedia — Learn how democracy works
+- Update JSON-LD `WebApplication` `featureList` to match.
 
-### 4. Telemetry table (optional, useful)
+## Change 6 — Final Nav Architecture (enforcement)
 
-New `lookup_logs` table (anon insert, no public read) capturing `input_type` (`address`/`zip`/`coords`), `precision`, `state`, `district`, `ts`. Lets you measure how often ZIP-only is wrong vs address mode is right. RLS: insert-only for anon, no select for anon — same pattern as the `emails` table.
+After above changes, audit & remove:
+- Any Profile/Settings/Post entries from bottom navs (`TabBar.tsx`, `feed/components/Shell.tsx`).
+- Any legacy Feed launch buttons outside `/demo`.
+- Confirm only: 5 bottom tabs, top-right avatar, bottom-right gold FAB.
 
 ---
 
-## Files
+## Technical notes
 
-**New:**
-- `src/components/AddressAutocomplete.tsx` — Mapbox-backed type-ahead street input.
-- `src/hooks/useGeolocation.ts` — wraps `navigator.geolocation` with a permission UX.
+**Files created (~6):** `demo/screens/FeedScreen.tsx`, `demo/components/ComposeFAB.tsx`, `demo/components/ComposeSheet.tsx`, `demo/components/ProfilePanel.tsx`, `feed/composePost.ts`, optional stub pages for tracked-bills/leaderboard/notifications.
 
-**Modified:**
-- `src/components/FindMyReps.tsx` — address form, mode toggle, precision badge, geolocation button.
-- `src/data/apiConfig.ts` — `fetchRepresentativesByAddress({ street, city, state, zip })` + `fetchRepresentativesByCoords(lat, lon)`. Existing `fetchRepresentativesByZip` stays for the toggle.
-- `supabase/functions/civic-api/index.ts` — structured-address + coords inputs, split-ZIP detection, new response envelope.
+**Files renamed:** `pages/library/*` → `pages/civipedia/*`, `components/library/*` → `components/civipedia/*`, `demo/screens/LibraryScreen.tsx` → `CivipediaScreen.tsx`.
 
-**Migration (optional):**
-- `lookup_logs` table with anon insert RLS.
+**Files edited (~15):** `App.tsx`, `pages/Index.tsx`, `demo/DemoApp.tsx`, `demo/DemoContext.tsx`, `demo/TabBar.tsx`, all demo screens that reference Library label/avatar, `feed/FeedApp.tsx` (export embeddable variant), `feed/components/Shell.tsx`, `components/CopyrightFooter.tsx` if it links `/library`, `index.html` JSON-LD.
 
----
+**No DB changes. No new edge functions. No secrets.**
 
-## Verification
+**Risk / open questions:**
+1. Civipedia tab icon — keep lucide `Library` (recommended, free) or commission a custom SVG with globe overlay?
+2. Tracked Bills / Leaderboard / Notifications — ship as "Coming soon" stubs in v1, or omit links until built?
+3. Old `/feed` URL — redirect to `/demo` (recommended) or keep as deep-link into Feed tab `/demo?tab=feed`?
 
-1. **Split ZIP test** — `30303` Atlanta spans GA-5 and a sliver of GA-6. ZIP-only returns the dominant district + a "Not your rep?" prompt; entering a real GA-6 street address resolves to Rich McCormick instead of Nikema Williams.
-2. **Exact match** — `725 Boulevard SE, Atlanta, GA 30312` returns GA-5 / Nikema Williams with the 🟢 Exact badge.
-3. **Geolocation** — clicking "Use my current location" while in the Atlanta office returns the same GA-5 result via coordinate path.
-4. **Bad address** — `1 Nowhere Street, Atlanta, GA 30303` shows the inline "we couldn't match that address" error, not a wrong rep.
-5. **DC, PR, territories** — `1600 Pennsylvania Ave NW, Washington, DC 20500` returns the DC non-voting delegate; `San Juan, PR 00901` returns the resident commissioner.
-
----
-
-## Open question
-
-**Mapbox autocomplete — yes or no?** It costs nothing in your account (token is already there) and removes the #1 source of typos, but it does add one third-party network call per keystroke (debounced). If you'd rather keep the form plain to minimize external calls, I'll skip the autocomplete component and just ship the structured address + geolocation paths.
-
-Reply "go" (or "go, skip autocomplete") and I'll build it.
+Reply **go** to execute, or tell me which of the three to adjust.
