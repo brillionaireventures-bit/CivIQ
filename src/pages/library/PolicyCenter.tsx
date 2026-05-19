@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Loader2, ExternalLink } from "lucide-react";
 import { fetchRecentExecutiveOrders, type ExecutiveOrder } from "@/data/apiConfig";
 import { POLICIES } from "@/data/library/policies";
+import { Breadcrumbs } from "@/components/library/Breadcrumbs";
+import { FloatingBackButton } from "@/components/library/FloatingBackButton";
+
 
 export default function PolicyCenter() {
   const [orders, setOrders] = useState<ExecutiveOrder[] | null>(null);
@@ -20,6 +23,14 @@ export default function PolicyCenter() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <div className="container max-w-4xl py-12">
+        <Breadcrumbs
+          className="mb-6"
+          items={[
+            { label: "Home", to: "/" },
+            { label: "Library", to: "/library" },
+            { label: "Policy Center" },
+          ]}
+        />
         <header className="mb-8">
           <p className="text-xs uppercase tracking-widest text-accent">CivIQ Library</p>
           <h1 className="mt-2 text-4xl font-bold">Policy Center</h1>
