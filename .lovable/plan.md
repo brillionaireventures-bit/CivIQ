@@ -1,148 +1,85 @@
-# Landing Page Update Plan
+# Plan — Precision "Find My Rep" Search
 
-Six self-contained additions to `src/pages/Index.tsx` (and a few new files). No demo, library, or feed pages are touched.
+## The accuracy problem
 
----
+The current `FindMyReps` component takes a **5-digit ZIP only**. That's the same approach house.gov uses, and it has a well-known failure: ~10% of U.S. ZIP codes span more than one congressional district, so ZIP-only lookups return the wrong rep for millions of voters who live near a district boundary.
 
-## 1. App Store + Google Play badges (above the fold)
-
-**File:** `src/pages/Index.tsx` — hero CTA row (currently "Open CivIQ Feed" + "Try the full app demo").
-
-Add a new row directly under the existing CTA buttons:
-
-- Standard **Apple App Store** black badge (SVG) wrapped in `<a href="#" aria-label="Download on the App Store">`.
-- Standard **Google Play** badge (SVG) wrapped in `<a href="#" aria-label="Get it on Google Play">`.
-- Both link to `#` placeholders with a `data-placeholder="true"` attribute so they're easy to find/replace later.
-- Side by side, ~48px tall, gap-3, wraps on mobile.
-
-**New files:**
-- `src/assets/app-store-badge.svg` — official Apple "Download on the App Store" badge (black).
-- `src/assets/google-play-badge.svg` — official Google Play "Get it on Google Play" badge.
-
-Imported as ES6 image imports and rendered with `<img>`.
+To beat house.gov on accuracy, we need to accept a **street address** (not just a ZIP) and geocode it to the exact coordinate, then resolve the coordinate to a single congressional district. The U.S. Census Geocoder already does this for free and is what authoritative tools use under the hood.
 
 ---
 
-## 2. Email capture (below hero)
+## What changes
 
-**New section** inserted in `Index.tsx` between the HERO (`</section>` around line 209) and the SOCIAL PROOF MARQUEE.
+### 1. Frontend — `src/components/FindMyReps.tsx` (rewrite)
 
-UI:
-- Centered card, max-w-xl, `bg-card` border.
-- Heading: "Get notified when CivIQ launches on your device."
-- Single email input + "Stay Informed" button using `bg-accent text-accent-foreground` (gold token already in design system).
-- Inline success state ("You're on the list — we'll email you at launch.").
-- Validation via `zod` (`z.string().trim().email().max(255)`).
+Replace the single ZIP input with a 3-field address form (still compact, still single-row on desktop):
 
-**New file:** `src/components/LaunchNotifyForm.tsx` — handles state, validation, Supabase insert, toast/success.
-
-**Backend (Supabase migration):**
-```sql
-create table public.emails (
-  id uuid primary key default gen_random_uuid(),
-  email text not null unique,
-  source text not null default 'landing_launch_notify',
-  created_at timestamptz not null default now()
-);
-alter table public.emails enable row level security;
--- Public can insert (waitlist signup), nobody can read from client
-create policy "anyone can join waitlist"
-  on public.emails for insert to anon, authenticated
-  with check (email is not null);
--- No SELECT policy → reads are blocked for anon/authenticated; service role only.
+```
+[ Street address                ] [ City   ] [ State ▼ ] [ ZIP ] [ Find ]
 ```
 
-Insert uses the existing `supabase` client. Duplicates are caught and shown as "You're already on the list."
+- **Street** — required, free text, autocomplete `address-line1`, min 3 chars.
+- **City** — optional (Census can resolve without it if ZIP is present).
+- **State** — required dropdown, 50 states + DC + territories (5 with non-voting delegates).
+- **ZIP** — required, 5 digits.
+- **"Use ZIP only"** toggle link beneath the form — collapses back to the current ZIP-only UX for users who don't want to share an address. Clearly labels that ZIP-only "may be inaccurate for ~10% of addresses near district borders."
+- Browser **Geolocation** button ("Use my current location") — calls `navigator.geolocation`, sends lat/lng to the edge function, which uses the Census coordinate endpoint for an exact district. Most accurate path of all when the user grants permission.
+- Validation via `zod` (street ≥3 chars, ZIP `/^\d{5}(-\d{4})?$/`, state ∈ enum).
+- Loading skeleton + clear inline error states ("We couldn't match that address — double-check the street number and ZIP" / "This address spans more than one district — please add an apartment or unit number").
+- Results unchanged in structure (federal/state/local cards) but with a new precision badge:
+  - 🟢 **Exact match** — address geocoded to one district
+  - 🟡 **ZIP-only** — single-district ZIP, accurate but not address-verified
+  - 🟠 **Split ZIP** — multiple districts possible; shows the dominant one + a "Not your rep?" link that re-prompts for full address
+
+### 2. Edge function — `supabase/functions/civic-api/index.ts` (extend)
+
+Already has `geocodeAddress`, `censusByCoords`, and `zipLookup`. Three concrete improvements:
+
+1. **Structured address mode.** Accept `street`, `city`, `state`, `zip` separately and call the Census **`addressbatch`/`address`** endpoint (`https://geocoding.geo.census.gov/geocoder/geographies/address`) which is more accurate than `onelineaddress` because it uses parsed parts. Falls back to `onelineaddress` if the structured call returns no match.
+2. **Lat/lng mode.** Accept `lat` + `lon` (from browser geolocation) and call `censusByCoords` directly — bypasses any address ambiguity entirely.
+3. **Split-ZIP detection.** When the input is ZIP-only, query the Census `geographies/zipcodetabulationarea` endpoint and count distinct CDs intersecting that ZCTA. If `count > 1`, return `{ precision: "split_zip", possibleDistricts: [...] }` and let the frontend display the disclosure + prompt for address. Cache this per-ZIP in the edge function memory for 24 h.
+4. **Response envelope.** Always include `{ precision: "exact" | "zip_single" | "split_zip" | "coords", matchedAddress, state, district }` so the UI can show the right badge.
+
+No new external API calls — Census Geocoder is keyless and free. Geocodio (already in secrets) stays available as an automatic fallback if Census 5xx's.
+
+### 3. Optional address autocomplete — `MAPBOX_TOKEN` (already in secrets)
+
+Use Mapbox Geocoding for **type-ahead suggestions** in the street field (US-only, address-level). Submitting still re-geocodes through Census for the authoritative district match — Mapbox is purely UX sugar so users don't typo. New file: `src/components/AddressAutocomplete.tsx`. If `MAPBOX_TOKEN` ever isn't available, the input gracefully degrades to a plain text field.
+
+### 4. Telemetry table (optional, useful)
+
+New `lookup_logs` table (anon insert, no public read) capturing `input_type` (`address`/`zip`/`coords`), `precision`, `state`, `district`, `ts`. Lets you measure how often ZIP-only is wrong vs address mode is right. RLS: insert-only for anon, no select for anon — same pattern as the `emails` table.
 
 ---
 
-## 3. Social media icons in footer
-
-**File:** `src/components/CopyrightFooter.tsx` — add a row of 4 icon links above the existing copyright/legal row.
-
-- TikTok, Instagram, LinkedIn, Twitter/X — using `lucide-react` icons (`Instagram`, `Linkedin`, `Twitter`) plus a small inline SVG for TikTok (no Lucide TikTok icon).
-- Each is `<a href="#" target="_blank" rel="noopener noreferrer" aria-label="...">` with `#` placeholder URLs (TODO comment noting the user will provide handles).
-- 36px touch targets, muted color → foreground on hover.
-
----
-
-## 4. Footer navigation
-
-Same file (`CopyrightFooter.tsx`). Replace the existing 3-link row with a 5-link row:
-
-- **About** → `#about` (anchor scrolls to the new About section on `/`)
-- **Press** → `/press` (new stub route, see note below)
-- **Terms of Service** → `/terms` (already exists)
-- **Privacy Policy** → `/privacy` (already exists)
-- **Contact** → `mailto:brillionaireventures@gmail.com` (keeps existing behavior)
-
-**New file:** `src/pages/Press.tsx` — minimal stub page ("Press inquiries: brillionaireventures@gmail.com — full press kit coming soon"). Route added in `src/App.tsx`.
-
-(`/terms` and `/privacy` already render from `src/pages/Terms.tsx` and `src/pages/Privacy.tsx`, so the URLs `civiqforus.com/terms` and `civiqforus.com/privacy` already work.)
-
----
-
-## 5. About section (between Features and Footer)
-
-**New section** in `Index.tsx` with `id="about"`, placed after the existing FEATURES/competition/ASK sections and before `<CopyrightFooter />`.
-
-Layout (2-column on md, stacked on mobile):
-- **Left:** circular photo placeholder, 200×200, `bg-muted` with initials "CC" — labeled `alt="Cameron Cannon, Founder of CivIQ"`. (No image generated; the user said placeholder.)
-- **Right:**
-  - Name: **Cameron Cannon**
-  - Title: **Founder & CEO**
-  - Bio (2 sentences): "Cameron founded CivIQ to give Gen Z the civic tools their generation actually deserves. He's building the first mobile-native home for vote tracking, nonpartisan news, and civic education — from Atlanta."
-  - Small caption row: "Built in Atlanta, GA · Brillionaire Ventures LLC"
-
-Uses existing `bg-card`/`border-border` tokens. No new components — inlined in `Index.tsx`.
-
----
-
-## 6. JSON-LD WebApplication schema
-
-**File:** `index.html` — add a second `<script type="application/ld+json">` block in `<head>` (the existing block has none right now). Sitewide is fine — landing page is `/` and crawlers see it as the home document.
-
-```json
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "CivIQ",
-  "url": "https://civiqforus.com",
-  "applicationCategory": "GovernmentApplication",
-  "operatingSystem": "iOS, Android, Web",
-  "description": "The first mobile app combining real-time vote tracking, nonpartisan news, and civic education for the 52 million Gen Z voters who deserve better tools.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "creator": { "@type": "Organization", "name": "Brillionaire Ventures LLC" }
-}
-```
-
-No `react-helmet-async` needed — this is sitewide and static.
-
----
-
-## File list
+## Files
 
 **New:**
-- `src/components/LaunchNotifyForm.tsx`
-- `src/pages/Press.tsx`
-- `src/assets/app-store-badge.svg`
-- `src/assets/google-play-badge.svg`
+- `src/components/AddressAutocomplete.tsx` — Mapbox-backed type-ahead street input.
+- `src/hooks/useGeolocation.ts` — wraps `navigator.geolocation` with a permission UX.
 
 **Modified:**
-- `src/pages/Index.tsx` — add store badges in hero, email form section, About section.
-- `src/components/CopyrightFooter.tsx` — add social icons row + replace footer nav with 5 links.
-- `src/App.tsx` — register `/press` route.
-- `index.html` — add WebApplication JSON-LD block.
+- `src/components/FindMyReps.tsx` — address form, mode toggle, precision badge, geolocation button.
+- `src/data/apiConfig.ts` — `fetchRepresentativesByAddress({ street, city, state, zip })` + `fetchRepresentativesByCoords(lat, lon)`. Existing `fetchRepresentativesByZip` stays for the toggle.
+- `supabase/functions/civic-api/index.ts` — structured-address + coords inputs, split-ZIP detection, new response envelope.
 
-**Supabase migration:** create `emails` table with RLS (insert-only for anonymous, no public reads).
+**Migration (optional):**
+- `lookup_logs` table with anon insert RLS.
 
 ---
 
-## Open items needing your confirmation
+## Verification
 
-1. **Founder bio wording** — I drafted two sentences above. Want to swap in your own copy, or use that draft?
-2. **Founder photo** — placeholder circle with "CC" initials is fine for now, correct? Or generate a styled illustrated avatar?
-3. **Social handles** — placeholder `#` links for TikTok / IG / LinkedIn / Twitter, you'll fill in URLs later — confirm?
-4. **Press page** — stub with just an email, or skip the page entirely and point "Press" to `mailto:` like Contact?
+1. **Split ZIP test** — `30303` Atlanta spans GA-5 and a sliver of GA-6. ZIP-only returns the dominant district + a "Not your rep?" prompt; entering a real GA-6 street address resolves to Rich McCormick instead of Nikema Williams.
+2. **Exact match** — `725 Boulevard SE, Atlanta, GA 30312` returns GA-5 / Nikema Williams with the 🟢 Exact badge.
+3. **Geolocation** — clicking "Use my current location" while in the Atlanta office returns the same GA-5 result via coordinate path.
+4. **Bad address** — `1 Nowhere Street, Atlanta, GA 30303` shows the inline "we couldn't match that address" error, not a wrong rep.
+5. **DC, PR, territories** — `1600 Pennsylvania Ave NW, Washington, DC 20500` returns the DC non-voting delegate; `San Juan, PR 00901` returns the resident commissioner.
 
-Reply "go" (or with answers to any of the above) and I'll ship it.
+---
+
+## Open question
+
+**Mapbox autocomplete — yes or no?** It costs nothing in your account (token is already there) and removes the #1 source of typos, but it does add one third-party network call per keystroke (debounced). If you'd rather keep the form plain to minimize external calls, I'll skip the autocomplete component and just ship the structured address + geolocation paths.
+
+Reply "go" (or "go, skip autocomplete") and I'll build it.

@@ -46,7 +46,7 @@ export const DiscoverScreen = () => {
     setZipError(null);
     const t = setTimeout(async () => {
       const result = await fetchRepresentativesByZip(zip);
-      const reps = result.federal;
+      const reps = result.reps.federal;
       setZipReps(reps);
       setZipQueried(zip);
       if (reps.length === 0) {

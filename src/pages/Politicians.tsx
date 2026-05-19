@@ -60,9 +60,9 @@ export default function Politicians() {
     setZipError(null);
     const t = setTimeout(async () => {
       const result = await fetchRepresentativesByZip(zip);
-      setZipReps(result.federal);
+      setZipReps(result.reps.federal);
       setZipQueried(zip);
-      if (result.federal.length === 0) {
+      if (result.reps.federal.length === 0) {
         setZipError("Couldn't find reps for that ZIP — try another 5-digit U.S. ZIP.");
       }
       setZipLoading(false);

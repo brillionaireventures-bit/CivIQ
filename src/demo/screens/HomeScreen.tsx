@@ -272,7 +272,7 @@ const FindMyRepsBlock = () => {
     if (!/^\d{5}$/.test(zip.trim())) return;
     setLoading(true);
     const r = await fetchRepresentativesByZip(zip.trim());
-    setReps(r);
+    setReps(r.reps);
     setLoading(false);
   }
 
