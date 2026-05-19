@@ -27,7 +27,7 @@ export default function PolicyCenter() {
           className="mb-6"
           items={[
             { label: "Home", to: "/" },
-            { label: "Library", to: "/library" },
+            { label: "Civipedia", to: "/civipedia" },
             { label: "Policy Center" },
           ]}
         />

@@ -2,12 +2,12 @@ import { Link } from "react-router-dom";
 import { BookOpen, Building2, Crown, ScrollText, Clock, Users } from "lucide-react";
 
 const sections = [
-  { to: "/library/documents", title: "Founding Documents", desc: "Constitution, Bill of Rights, Declaration", icon: ScrollText },
-  { to: "/library/structure", title: "Government Structure", desc: "Three branches & how a bill becomes a law", icon: Building2 },
-  { to: "/library/presidents", title: "Presidents", desc: "Every president from Washington to today", icon: Crown },
-  { to: "/library/policies", title: "Policy Center", desc: "Live executive orders & policy database", icon: BookOpen },
-  { to: "/library/timeline", title: "U.S. Timeline", desc: "Key events in American history", icon: Clock },
-  { to: "/library/directory", title: "Government Directory", desc: "Current officials across all branches", icon: Users },
+  { to: "/civipedia/documents", title: "Founding Documents", desc: "Constitution, Bill of Rights, Declaration", icon: ScrollText },
+  { to: "/civipedia/structure", title: "Government Structure", desc: "Three branches & how a bill becomes a law", icon: Building2 },
+  { to: "/civipedia/presidents", title: "Presidents", desc: "Every president from Washington to today", icon: Crown },
+  { to: "/civipedia/policies", title: "Policy Center", desc: "Live executive orders & policy database", icon: BookOpen },
+  { to: "/civipedia/timeline", title: "U.S. Timeline", desc: "Key events in American history", icon: Clock },
+  { to: "/civipedia/directory", title: "Government Directory", desc: "Current officials across all branches", icon: Users },
 ];
 
 export default function LibraryHome() {

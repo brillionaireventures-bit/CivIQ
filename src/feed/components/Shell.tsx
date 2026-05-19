@@ -41,7 +41,7 @@ export const FeedTabBar = () => {
     { id: "feed", label: "Feed", icon: Home },
     { id: "compose", label: "Post", icon: PlusSquare },
     { id: "quizzes", label: "Quizzes", icon: BookOpen },
-    { id: "civipedia", label: "Civipedia", icon: Library, href: "/library" },
+    { id: "civipedia", label: "Civipedia", icon: Library, href: "/civipedia" },
     { id: "profile", label: "You", icon: UserIcon, onTap: () => setViewingUserId(me.id) },
   ];
 
