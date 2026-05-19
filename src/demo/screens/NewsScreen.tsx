@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { news, type BillCategory } from "@/data/civiq";
 import { useDemo } from "../DemoContext";
 
