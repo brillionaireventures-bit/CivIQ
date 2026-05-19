@@ -188,6 +188,9 @@ export const HomeScreen = () => {
         >
         {/* BLOCK 4 — Mixed Feed */}
         <div className="space-y-3 px-4 pb-6 pt-3">
+          {tab === "foryou" && (
+            <NewContentBanner count={newsPending} label="story" onTap={applyNews} />
+          )}
           {tab === "votes" && <DailyDigest />}
           {visible.map((item) => {
             if (item.kind === "news") return <NewsCard key={item.key} article={item.article} />;
