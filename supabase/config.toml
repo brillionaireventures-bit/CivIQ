@@ -1,1 +1,7 @@
 project_id = "xkikuhhlhddpmbmqlgqe"
+
+[functions.fetch-news-background]
+verify_jwt = false
+
+[functions.fetch-votes-live]
+verify_jwt = false

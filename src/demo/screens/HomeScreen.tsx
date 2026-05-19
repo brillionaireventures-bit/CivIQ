@@ -3,6 +3,8 @@ import { Bell, MapPin, Loader2, ExternalLink } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { SwipeNavigator } from "@/components/SwipeNavigator";
 import { useDemo } from "../DemoContext";
+import { useRealtimeFeed } from "@/hooks/useRealtimeFeed";
+import { NewContentBanner } from "@/components/live/NewContentBanner";
 import {
   bills,
   getBill,
@@ -90,6 +92,14 @@ export const HomeScreen = () => {
   const [page, setPage] = useState(1);
   const { setProfileOpen, registerScrollContainer } = useDemo();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { pendingCount: newsPending, applyPending: applyNews } = useRealtimeFeed<{ id: string; created_at: string }>({
+    table: "news_articles",
+    orderBy: "created_at",
+    cacheKey: "news_articles",
+    limit: 50,
+  });
+
+
 
   useEffect(() => {
     registerScrollContainer("home", scrollRef);
@@ -188,6 +198,9 @@ export const HomeScreen = () => {
         >
         {/* BLOCK 4 — Mixed Feed */}
         <div className="space-y-3 px-4 pb-6 pt-3">
+          {tab === "foryou" && (
+            <NewContentBanner count={newsPending} label="story" onTap={applyNews} />
+          )}
           {tab === "votes" && <DailyDigest />}
           {visible.map((item) => {
             if (item.kind === "news") return <NewsCard key={item.key} article={item.article} />;

@@ -1,92 +1,164 @@
-# CivIQ Unified App — 6-Change Plan
 
-Plan only. No files written, no credits used. Approve and I'll execute in one build pass.
+# CivIQ Live — Realtime News, Votes & Notifications
 
----
-
-## Change 1 — Merge Feed into Unified Demo
-
-**Goal:** One demo experience. No separate `/feed`.
-
-- New tab order in `src/demo/DemoContext.tsx` and `src/demo/TabBar.tsx`:
-  `home → feed → discover → track (Votes) → library (→ Civipedia)`
-- Create `src/demo/screens/FeedScreen.tsx` that **embeds the existing `FeedApp`** content (post list, composer logic, quizzes) but renders inside the demo shell — no separate provider/route at the page level.
-  - Lift `FeedProvider` into `DemoApp` so feed state coexists with `DemoContext`.
-  - Strip the inner onboarding gate (already shown at app-level) but keep quiz screens reachable via in-feed links.
-- `App.tsx`: keep `/feed` as a redirect to `/demo` for back-compat; remove from primary nav.
-- `src/pages/Index.tsx`: delete the **Open CivIQ Feed** button and the **Try the full app demo** button. Replace with one gold CTA → `/demo`:
-  ```
-  <Button variant="premium-gold">Try CivIQ →</Button>
-  ```
-
-## Change 2 — Floating Compose Bubble
-
-- New `src/demo/components/ComposeFAB.tsx`:
-  - 56×56 circle, `bg-[#F0A500]`, white `Pencil` icon (lucide), `fixed bottom-6 right-6`, `shadow-lg`, `z-40` (below modals, above tabbar — tabbar will get `z-30`).
-  - Hidden when `profileOpen`, `composeOpen`, or any sheet open (read from `DemoContext`).
-- New `src/demo/components/ComposeSheet.tsx`:
-  - Bottom sheet (shadcn `Sheet side="bottom"`), 280-char textarea, **vote receipt picker** (searchable list from `src/data/civiq.ts` votes), topic-tag input, gold "Post" button.
-  - Reuses post-creation logic currently in `src/feed/screens/ComposerScreen.tsx` (extract into `src/feed/composePost.ts` helper).
-- Remove Post/Compose entries from `TabBar.tsx` and from `feed/components/Shell.tsx`.
-- Mount `<ComposeFAB />` once in `DemoApp.tsx`.
-
-## Change 3 — Rename Library → Civipedia
-
-- **Routes:** `/library/*` → `/civipedia/*` in `App.tsx`. Add 301-style `<Navigate>` redirects from old paths.
-- **Files:** rename `src/pages/library/` → `src/pages/civipedia/` and update imports.
-- **Component:** `src/demo/screens/LibraryScreen.tsx` → `CivipediaScreen.tsx`.
-- **Labels:** TabBar label "Library" → "Civipedia"; "Library Reference" header → "Civipedia Reference".
-- **Icon:** keep `Library` lucide icon (already an open-book/encyclopedia glyph) — no globe overlay needed; cheaper, same semantics. Flag in plan in case you'd rather have a custom SVG.
-- **Internal links:** grep `/library` across `src/` and replace; update breadcrumbs in `src/components/library/Breadcrumbs.tsx` (rename folder too).
-- **SEO:** update `index.html` sitemap hints and any JSON-LD link refs.
-
-## Change 4 — Profile Side Panel (right)
-
-- Replace fullscreen profile takeover in `DemoApp.tsx` with shadcn `Sheet side="right"`, width `80vw` max-w 400px, dark navy bg, **1px gold left border** (`border-l border-[#F0A500]`).
-- New `src/demo/components/ProfilePanel.tsx` with three stacked sections:
-  1. **Identity** — avatar (initials fallback), display name, `@handle`, Civic Index score + tier badge + progress bar to next tier.
-  2. **Navigation** — links: My Profile, My Votes, Tracked Bills, Following, Leaderboard, Notifications (lucide icons User, Vote, Bookmark, Users, Trophy, Bell). Most route to existing screens; stub pages for Tracked Bills / Leaderboard / Notifications with "Coming soon" empty states.
-  3. **Settings** — Account, Notification Prefs, Privacy, Help, Terms (→ `/terms`), Sign Out.
-- Behavior: tap-outside closes (shadcn default), swipe-right-to-close via existing `SwipeNavigator`.
-- Avatar trigger persists top-right on every demo screen — move from per-screen headers into `DemoApp` shell.
-
-## Change 5 — Marketing Homepage Update
-
-In `src/pages/Index.tsx`:
-- **Hero headline:** `Democracy in your pocket.`
-- **Sub:** `Track your reps. Follow the votes. Post with receipts. Stay informed. Everything a civic citizen needs in one place.`
-- **CTA:** single gold `Try CivIQ →` button → `/demo`. Remove the Feed/Demo dual buttons.
-- **App preview section** below hero: `<PhoneFrame>` containing a looping screenshot/scroll of the unified feed (reuse existing `PhoneFrame` component; static screenshot acceptable v1, animated scroll v2).
-- **Features grid** rewritten to 5 cards matching tabs:
-  - Home Feed — Your live civic dashboard
-  - CivIQ Feed — Post with real vote receipts
-  - Discover — Find and follow your reps
-  - Votes — Track every congressional vote
-  - Civipedia — Learn how democracy works
-- Update JSON-LD `WebApplication` `featureList` to match.
-
-## Change 6 — Final Nav Architecture (enforcement)
-
-After above changes, audit & remove:
-- Any Profile/Settings/Post entries from bottom navs (`TabBar.tsx`, `feed/components/Shell.tsx`).
-- Any legacy Feed launch buttons outside `/demo`.
-- Confirm only: 5 bottom tabs, top-right avatar, bottom-right gold FAB.
+Method 2: Supabase Realtime WebSockets. No design-system changes. Six phases, fully sequenced.
 
 ---
 
-## Technical notes
+## Phase 1 — Database (one migration)
 
-**Files created (~6):** `demo/screens/FeedScreen.tsx`, `demo/components/ComposeFAB.tsx`, `demo/components/ComposeSheet.tsx`, `demo/components/ProfilePanel.tsx`, `feed/composePost.ts`, optional stub pages for tracked-bills/leaderboard/notifications.
+Three new tables, all with RLS. Plus a `follows` table (referenced by the votes job but doesn't exist yet — confirm and I'll add).
 
-**Files renamed:** `pages/library/*` → `pages/civipedia/*`, `components/library/*` → `components/civipedia/*`, `demo/screens/LibraryScreen.tsx` → `CivipediaScreen.tsx`.
+**`news_articles`** — public-readable, service-role writes only.
+- `source` (text), `title`, `summary`, `url` (unique), `image_url`, `category`, `published_at` (timestamptz), `tags` (text[]), `created_at`.
+- Unique index on `url` for dedupe.
+- Index on `published_at desc` for feed query.
 
-**Files edited (~15):** `App.tsx`, `pages/Index.tsx`, `demo/DemoApp.tsx`, `demo/DemoContext.tsx`, `demo/TabBar.tsx`, all demo screens that reference Library label/avatar, `feed/FeedApp.tsx` (export embeddable variant), `feed/components/Shell.tsx`, `components/CopyrightFooter.tsx` if it links `/library`, `index.html` JSON-LD.
+**`votes_live`** — public-readable, service-role writes only.
+- `congress` (int), `bill_number`, `bill_title`, `bill_summary`, `vote_date` (timestamptz), `result`, `yea_count` (int), `nay_count` (int), `category`, `bioguide_id`, `rep_name`, `rep_party`, `rep_state`, `rep_vote`, `created_at`.
+- Unique composite index `(congress, bill_number, bioguide_id, vote_date)` for dedupe.
+- Index on `vote_date desc`.
 
-**No DB changes. No new edge functions. No secrets.**
+**`notifications`** — user-scoped.
+- `user_id` (uuid, FK to `auth.users`), `type` (text: `vote`|`news`|`system`), `title`, `body`, `read` (bool default false), `metadata` (jsonb), `created_at`.
+- RLS: users SELECT/UPDATE their own rows; service-role inserts.
+- Index on `(user_id, created_at desc)` and `(user_id, read)`.
 
-**Risk / open questions:**
-1. Civipedia tab icon — keep lucide `Library` (recommended, free) or commission a custom SVG with globe overlay?
-2. Tracked Bills / Leaderboard / Notifications — ship as "Coming soon" stubs in v1, or omit links until built?
-3. Old `/feed` URL — redirect to `/demo` (recommended) or keep as deep-link into Feed tab `/demo?tab=feed`?
+**`follows`** (NEW — referenced by votes job).
+- `user_id` (uuid), `bioguide_id` (text), `created_at`. PK `(user_id, bioguide_id)`.
+- RLS: users manage their own follow rows.
 
-Reply **go** to execute, or tell me which of the three to adjust.
+**Realtime enablement:**
+```sql
+ALTER PUBLICATION supabase_realtime ADD TABLE
+  public.news_articles, public.votes_live, public.notifications;
+ALTER TABLE public.news_articles REPLICA IDENTITY FULL;
+ALTER TABLE public.votes_live REPLICA IDENTITY FULL;
+ALTER TABLE public.notifications REPLICA IDENTITY FULL;
+```
+
+---
+
+## Phase 2 — Background jobs (2 edge functions + 2 cron schedules)
+
+**`supabase/functions/fetch-news-background/index.ts`** (new)
+- Fetches 5 RSS feeds in parallel via `Promise.all` + `Promise.allSettled` so one failure doesn't kill the batch:
+  Reuters Politics, NPR Politics, PBS NewsHour, The Hill, Congress.gov most-viewed-bills.
+- Parses with a small inline RSS/Atom parser (no NewsAPI).
+- For each item: builds `{source, title, summary, url, image_url, category, published_at, tags}`.
+- Dedupe: `INSERT ... ON CONFLICT (url) DO NOTHING` using service-role client. Returns counts per feed.
+- CORS headers; logs per-feed success/failure.
+
+**`supabase/functions/fetch-votes-live/index.ts`** (new)
+- `GET https://api.congress.gov/v3/vote?limit=20&sort=date+desc&api_key=API_DATA_GOV_KEY`.
+- For each vote with member-level detail (chases `url` once): produce one row per member position; dedupe via unique index.
+- After successful inserts, query `follows` joined on `bioguide_id` for each new vote and bulk-insert notifications:
+  - `type='vote'`, `title="${rep_name} voted ${rep_vote} on ${bill_number}"`, `body=bill_title`, `metadata={vote_id, bioguide_id, bill_number}`.
+
+**Cron schedules** — created via `supabase--insert` (not migration, contains project URL + anon key):
+```sql
+select cron.schedule('fetch-news-every-10-min', '*/10 * * * *', $$...$$);
+select cron.schedule('fetch-votes-every-15-min', '*/15 * * * *', $$...$$);
+```
+Requires `pg_cron` + `pg_net` extensions (will enable in migration).
+
+**`supabase/config.toml`** — add `[functions.fetch-news-background]` and `[functions.fetch-votes-live]` blocks with `verify_jwt = false` (they're triggered by cron, not user JWT).
+
+---
+
+## Phase 3 — Realtime subscriptions (frontend)
+
+**New shared hook: `src/hooks/useRealtimeFeed.ts`**
+- Generic: `useRealtimeFeed<T>({ table, orderBy, filter?, limit=50, cacheKey })`.
+- Returns `{ items, pendingCount, applyPending, status: 'connected'|'reconnecting'|'polling', refresh }`.
+- Internals:
+  - Initial fetch (50 rows, ordered desc).
+  - Subscribe to `INSERT` events; new rows accumulate in `pending` (not auto-merged into `items`).
+  - `applyPending()` prepends pending → items, trims to 50 (drop oldest).
+  - Reconnection (Phase 5): exponential backoff 1s → 2s → 4s → 8s → 16s → 30s cap.
+  - Polling fallback when status !== 'connected': `setInterval` 90s that diffs against newest `created_at`.
+  - localStorage cache (Phase 6) read on mount before network; write after each successful fetch.
+
+**New shared component: `src/components/live/NewContentBanner.tsx`**
+- Pulsing gold pill at top: "{count} new {label} — tap to load".
+- Auto-dismisses after 10s if not tapped (`setTimeout`, cleared on unmount/tap).
+- Uses existing `#F0A500` gold — no new design tokens.
+
+**New shared component: `src/components/live/LiveIndicator.tsx`**
+- Props: `status: 'connected' | 'polling'`.
+- Connected: pulsing `#E84040` dot + "LIVE" small-caps.
+- Polling: gray dot + "UPDATING" small-caps.
+
+**Wiring:**
+- `src/demo/screens/NewsScreen.tsx` (also referenced from `pages/News.tsx`) — uses `useRealtimeFeed('news_articles')`; shows `<LiveIndicator>` in header, `<NewContentBanner label="stories">` at top.
+- `src/demo/screens/HomeScreen.tsx` — in the "For You" tab, same news hook (shares cache via `cacheKey`).
+- `src/demo/screens/TrackScreen.tsx` (Votes) — `useRealtimeFeed('votes_live')`; `<LiveIndicator>` in header, `<NewContentBanner label="vote">` ; tapping scrolls feed to top via existing `scrollActiveToTop`.
+
+**Notifications bell:**
+- New `src/hooks/useNotifications.ts` — subscribes to `INSERT on notifications` filtered by `user_id=eq.${currentUserId}`; maintains `unreadCount` + emits toast (sonner) per new row for 3s.
+- New `src/components/live/NotificationsBell.tsx` — placed in `TopAvatar` row or `ProfilePanel` header; shows red dot + count when `unreadCount > 0`.
+- Auth-gated: if no logged-in user, hook is a no-op (demo currently has no auth — see Open Questions).
+
+---
+
+## Phase 4 — Live indicator
+
+Already covered by `LiveIndicator` above. Header layout in `NewsScreen` and `TrackScreen` gets a small flex row: existing title on left, `<LiveIndicator>` on right. No color/font changes beyond `#E84040` for the live dot.
+
+---
+
+## Phase 5 — Polling fallback + reconnection
+
+Built into `useRealtimeFeed`:
+- Channel `.subscribe((status) => ...)` handler maps `SUBSCRIBED → 'connected'`, `CHANNEL_ERROR / TIMED_OUT / CLOSED → 'reconnecting'`.
+- On disconnect: start 90s polling interval, attempt reconnect with backoff `[1000, 2000, 4000, 8000, 16000, 30000]` (cap repeats 30s).
+- On successful reconnect: clear poll interval, refetch latest as a single reconcile.
+
+---
+
+## Phase 6 — Performance
+
+Inside `useRealtimeFeed`:
+- localStorage key: `civiq:cache:${cacheKey}` → `{ ts, items }`. TTL 5 min — render instantly on mount if present, then revalidate.
+- Hard cap `items.length ≤ 50`; FIFO trim on append.
+- Pending buffer also capped (drop oldest if > 50 pending).
+
+---
+
+## File summary
+
+**Created**
+- `supabase/functions/fetch-news-background/index.ts`
+- `supabase/functions/fetch-votes-live/index.ts`
+- `src/hooks/useRealtimeFeed.ts`
+- `src/hooks/useNotifications.ts`
+- `src/components/live/NewContentBanner.tsx`
+- `src/components/live/LiveIndicator.tsx`
+- `src/components/live/NotificationsBell.tsx`
+
+**Modified**
+- `src/demo/screens/NewsScreen.tsx` — add hook, banner, indicator
+- `src/demo/screens/HomeScreen.tsx` — wire For You tab to news hook
+- `src/demo/screens/TrackScreen.tsx` — add hook, banner, indicator
+- `src/demo/components/TopAvatar.tsx` (or `ProfilePanel.tsx`) — mount `NotificationsBell`
+- `supabase/config.toml` — add function blocks
+- `pages/News.tsx` if it renders its own list separately from `NewsScreen`
+
+**Database** (one migration + one cron insert):
+- Migration: `news_articles`, `votes_live`, `notifications`, `follows`, RLS policies, indexes, realtime publication, enable `pg_cron`/`pg_net`.
+- Insert (`supabase--insert`): two `cron.schedule()` calls with the deployed function URLs + service-role auth header.
+
+**No design changes.** Existing color tokens reused. Only new color literal: `#E84040` for the live dot.
+
+---
+
+## Open questions (please confirm before I execute)
+
+1. **Auth?** The demo currently has no Supabase Auth wired up. Notifications are user-scoped — should I:
+   a) Wire up a minimal email/password auth now so notifications actually deliver per-user, **or**
+   b) Mock a single demo user for the bell (notifications visible to anyone for now, fix later)?
+2. **`follows` table** — the spec says "checks the follows table" but it doesn't exist. I've added it above with shape `(user_id, bioguide_id)`. Confirm?
+3. **News fetch from the browser** — the realtime subscription delivers new rows pushed by the edge function. Browsers won't fetch RSS directly (CORS) — that's correct, only the edge function does. Confirm understood.
+4. **Voting endpoint shape** — `api.congress.gov /v3/vote` returns chamber-level summaries; per-member positions require a second fetch per vote. OK to do that fan-out (rate-limit aware), or only store one row per vote without rep breakdown? Spec implies per-rep, which is what I'll build unless you say otherwise.
+
+Reply **go** to execute, or answer the questions and I'll execute with your choices.

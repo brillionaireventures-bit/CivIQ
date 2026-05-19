@@ -14,26 +14,45 @@ import { RepVotingPattern } from "@/components/votes/RepVotingPattern";
 import { RippleEffect } from "@/components/votes/RippleEffect";
 import { PromiseCheck } from "@/components/votes/PromiseCheck";
 import { ReactionBar } from "@/components/votes/ReactionBar";
+import { useRealtimeFeed } from "@/hooks/useRealtimeFeed";
+import { NewContentBanner } from "@/components/live/NewContentBanner";
+import { LiveIndicator } from "@/components/live/LiveIndicator";
+
+interface LiveVote { id: string; created_at: string; [k: string]: any }
 
 export const TrackScreen = () => {
   const { selectedRepId, setSelectedRepId, trackedRepIds, toggleTrack, registerScrollContainer } = useDemo();
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => registerScrollContainer("track", scrollRef), [registerScrollContainer]);
   const rep = selectedRepId ? getRep(selectedRepId) : getRep("r1");
+  const { pendingCount, applyPending, status } = useRealtimeFeed<LiveVote>({
+    table: "votes_live",
+    orderBy: "created_at",
+    cacheKey: "votes_live",
+    limit: 50,
+  });
   if (!rep) return null;
   const repVotes = getVotesForRep(rep.id);
   const tracked = trackedRepIds.includes(rep.id);
+
+  const onBannerTap = () => {
+    applyPending();
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
       <header className="px-5 pt-12 pb-3">
-        <button
-          onClick={() => setSelectedRepId(null)}
-          className="mb-2 inline-flex items-center gap-1 text-xs text-muted-foreground"
-        >
-          <ArrowLeft className="h-3 w-3" /> All representatives
-        </button>
+        <div className="mb-2 flex items-center justify-between">
+          <button
+            onClick={() => setSelectedRepId(null)}
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+          >
+            <ArrowLeft className="h-3 w-3" /> All representatives
+          </button>
+          <LiveIndicator status={status} />
+        </div>
         <div className="flex items-start gap-3">
           <img
             src={rep.photo}
@@ -88,6 +107,8 @@ export const TrackScreen = () => {
 
       {/* Scrollable content */}
       <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-5 pb-24">
+        <NewContentBanner count={pendingCount} label="vote" onTap={onBannerTap} />
+
         {/* Contact */}
         <section>
           <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
