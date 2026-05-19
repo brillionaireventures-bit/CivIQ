@@ -1,12 +1,28 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, Search, Loader2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Bell, MapPin, Loader2, ExternalLink } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { useDemo } from "../DemoContext";
-import { bills, getBill, news, representatives, votes, type NewsArticle, type Vote, type Bill, type Representative } from "@/data/civiq";
+import {
+  bills,
+  getBill,
+  news,
+  representatives,
+  votes,
+  type NewsArticle,
+  type Vote,
+  type Bill,
+  type Representative,
+} from "@/data/civiq";
 import { NewsCard } from "../components/feed-cards/NewsCard";
 import { VoteCard } from "../components/feed-cards/VoteCard";
 import { CivicFactCard, type CivicFact } from "../components/feed-cards/CivicFactCard";
 import { SearchOverlay } from "../components/SearchOverlay";
+import {
+  fetchRepresentativesByZip,
+  type RepGroup,
+  type CivicOfficial,
+  type CivicOffice,
+} from "@/data/apiConfig";
 
 type Tab = "foryou" | "votes" | "news";
 
@@ -24,12 +40,11 @@ interface VoteItem { kind: "vote"; key: string; vote: Vote; bill: Bill; rep: Rep
 interface FactItem { kind: "fact"; key: string; fact: CivicFact }
 type Item = NewsItem | VoteItem | FactItem;
 
-const buildAll = (): { news: NewsItem[]; votes: VoteItem[]; facts: FactItem[] } => {
+const buildAll = () => {
   const newsItems: NewsItem[] = [...news]
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .map((a) => ({ kind: "news", key: `n-${a.id}`, article: a }));
 
-  // Prioritize votes from GA reps (default ZIP 30314 → Atlanta, GA) then everyone else
   const gaIds = new Set(representatives.filter((r) => r.state === "GA").map((r) => r.id));
   const voteItems: VoteItem[] = [...votes]
     .map((v) => {
@@ -51,27 +66,24 @@ const buildAll = (): { news: NewsItem[]; votes: VoteItem[]; facts: FactItem[] } 
 
 const interleave = (n: NewsItem[], v: VoteItem[], f: FactItem[]): Item[] => {
   const out: Item[] = [];
-  let i = 0;
-  while (i < n.length || i < v.length || i < f.length) {
+  const max = Math.max(n.length, v.length, f.length);
+  for (let i = 0; i < max; i++) {
     if (i < n.length) out.push(n[i]);
     if (i < v.length) out.push(v[i]);
-    if (i < f.length) out.push(f[i % f.length]);
-    i++;
+    out.push(f[i % f.length]);
   }
   return out;
 };
 
-const PAGE = 8;
+const PAGE = 6;
 
 export const HomeScreen = () => {
   const [tab, setTab] = useState<Tab>("foryou");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [page, setPage] = useState(1);
-  const [seed, setSeed] = useState(0); // bumped on refresh to remount
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const { setProfileOpen } = useDemo();
 
-  const data = useMemo(() => buildAll(), [seed]);
+  const data = useMemo(buildAll, []);
   const fullList: Item[] = useMemo(() => {
     if (tab === "votes") return data.votes;
     if (tab === "news") return data.news;
@@ -81,124 +93,71 @@ export const HomeScreen = () => {
   const visible = fullList.slice(0, page * PAGE);
   const hasMore = visible.length < fullList.length;
 
-  // Reset paging when tab changes
-  useEffect(() => setPage(1), [tab, seed]);
-
-  // Infinite scroll
-  useEffect(() => {
-    if (!hasMore) return;
-    const el = sentinelRef.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      (entries) => entries[0].isIntersecting && setPage((p) => p + 1),
-      { rootMargin: "200px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [hasMore, visible.length]);
-
-  // Pull-to-refresh (touch)
-  const pullRef = useRef<{ startY: number; pulling: boolean }>({ startY: 0, pulling: false });
-  const [pullDist, setPullDist] = useState(0);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-
-  const onTouchStart = (e: React.TouchEvent) => {
-    if ((scrollRef.current?.scrollTop ?? 0) <= 0) {
-      pullRef.current = { startY: e.touches[0].clientY, pulling: true };
-    }
-  };
-  const onTouchMove = (e: React.TouchEvent) => {
-    if (!pullRef.current.pulling) return;
-    const d = e.touches[0].clientY - pullRef.current.startY;
-    if (d > 0) setPullDist(Math.min(d, 80));
-  };
-  const refresh = useCallback(() => {
-    setRefreshing(true);
-    setTimeout(() => {
-      setSeed((s) => s + 1);
-      setRefreshing(false);
-      setPullDist(0);
-    }, 700);
-  }, []);
-  const onTouchEnd = () => {
-    if (pullDist > 60) refresh();
-    else setPullDist(0);
-    pullRef.current.pulling = false;
-  };
-
   return (
     <div className="relative flex h-full flex-col bg-background">
-      {/* Top bar */}
-      <header className="flex items-center justify-between border-b border-border bg-background/95 px-4 pb-3 pt-12 backdrop-blur">
-        <Logo />
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setSearchOpen(true)}
-            aria-label="Search"
-            className="rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Search className="h-5 w-5" />
-          </button>
-          <button
-            onClick={() => setSearchOpen(true)}
-            aria-label="Notifications"
-            className="rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Bell className="h-5 w-5" />
-          </button>
-          <button
-            aria-label="Profile"
-            className="ml-1 grid h-8 w-8 place-items-center rounded-full bg-accent text-xs font-bold text-accent-foreground"
-          >
-            YO
-          </button>
+      {/* BLOCK 1 — Header */}
+      <header className="border-b border-border bg-background/95 px-4 pb-3 pt-12 backdrop-blur">
+        <div className="flex items-start justify-between">
+          <div>
+            <Logo />
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Track your reps. Stay informed. Take action.
+            </p>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setSearchOpen(true)}
+              aria-label="Notifications"
+              className="rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Bell className="h-5 w-5" />
+            </button>
+            <button
+              onClick={() => setProfileOpen(true)}
+              aria-label="Profile"
+              className="ml-1 grid h-8 w-8 place-items-center rounded-full bg-accent text-xs font-bold text-accent-foreground"
+            >
+              YO
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Tabs */}
-      <nav className="sticky top-0 z-10 flex border-b border-border bg-background/95 backdrop-blur">
-        {([
-          { id: "foryou", label: "For You" },
-          { id: "votes", label: "Votes" },
-          { id: "news", label: "News" },
-        ] as { id: Tab; label: string }[]).map((t) => {
-          const active = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`relative flex-1 py-3 text-sm transition ${
-                active ? "font-bold text-foreground" : "font-medium text-muted-foreground"
-              }`}
-            >
-              {t.label}
-              {active && (
-                <span className="absolute inset-x-6 bottom-0 h-0.5 rounded-full bg-accent" />
-              )}
-            </button>
-          );
-        })}
-      </nav>
+      <div className="flex-1 overflow-y-auto">
+        {/* BLOCK 2 — Find My Reps */}
+        <div className="px-4 pt-4">
+          <FindMyRepsBlock />
+        </div>
 
-      {/* Feed */}
-      <div
-        ref={scrollRef}
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
-        className="flex-1 overflow-y-auto"
-      >
-        {(refreshing || pullDist > 0) && (
-          <div
-            className="flex items-center justify-center text-muted-foreground transition-all"
-            style={{ height: refreshing ? 48 : pullDist }}
-          >
-            {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : (
-              <span className="text-[11px] uppercase tracking-wider">{pullDist > 60 ? "Release to refresh" : "Pull to refresh"}</span>
-            )}
-          </div>
-        )}
+        {/* BLOCK 3 — Tabs */}
+        <nav className="mt-4 flex border-b border-border">
+          {([
+            { id: "foryou", label: "For You" },
+            { id: "votes", label: "Votes" },
+            { id: "news", label: "News" },
+          ] as { id: Tab; label: string }[]).map((t) => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => {
+                  setTab(t.id);
+                  setPage(1);
+                }}
+                className={`relative flex-1 py-3 text-sm transition ${
+                  active ? "font-bold text-foreground" : "font-medium text-muted-foreground"
+                }`}
+              >
+                {t.label}
+                {active && (
+                  <span className="absolute inset-x-6 bottom-0 h-0.5 rounded-full bg-accent" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
 
+        {/* BLOCK 4 — Mixed Feed */}
         <div className="space-y-3 px-4 pb-6 pt-3">
           {visible.map((item) => {
             if (item.kind === "news") return <NewsCard key={item.key} article={item.article} />;
@@ -207,19 +166,161 @@ export const HomeScreen = () => {
           })}
 
           {hasMore && (
-            <div ref={sentinelRef} className="flex items-center justify-center py-6 text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-            </div>
-          )}
-          {!hasMore && visible.length > 0 && (
-            <p className="py-6 text-center text-[11px] uppercase tracking-wider text-muted-foreground">
-              You're all caught up
-            </p>
+            <button
+              onClick={() => setPage((p) => p + 1)}
+              className="w-full rounded-xl border border-border/60 bg-card py-3 text-sm font-semibold text-muted-foreground transition hover:border-accent/60 hover:text-foreground"
+            >
+              Load more
+            </button>
           )}
         </div>
+
+        {/* BLOCK 5 — Stats strip */}
+        <div className="grid grid-cols-3 gap-2 px-4 pb-4">
+          <StatCard label="Bills This Session" value={bills.length.toString()} />
+          <StatCard label="Votes Tracked" value={votes.length.toString()} />
+          <StatCard label="Members in Congress" value="535" />
+        </div>
+
+        {/* BLOCK 6 — Footer */}
+        <footer className="px-4 pb-8 pt-2 text-center">
+          <p className="text-[11px] font-medium text-muted-foreground">civiqforus.com</p>
+          <p className="mt-1 text-[10px] text-muted-foreground/80">
+            © 2026 Brillionaire Ventures
+          </p>
+        </footer>
       </div>
 
       {searchOpen && <SearchOverlay onClose={() => setSearchOpen(false)} />}
     </div>
+  );
+};
+
+const StatCard = ({ label, value }: { label: string; value: string }) => (
+  <div className="rounded-xl border border-border/60 bg-card p-3 text-center">
+    <p className="font-display text-xl font-bold text-foreground">{value}</p>
+    <p className="mt-0.5 text-[10px] text-muted-foreground">{label}</p>
+  </div>
+);
+
+// ---- BLOCK 2 helper ---------------------------------------------------------
+
+const LEVEL_LABEL: Record<keyof RepGroup, string> = {
+  federal: "Federal",
+  state: "State",
+  local: "Local",
+};
+
+function partyHex(party?: string): string {
+  const p = (party ?? "").toLowerCase();
+  if (p.startsWith("democrat")) return "hsl(var(--primary))";
+  if (p.startsWith("republican")) return "hsl(var(--destructive))";
+  return "hsl(var(--accent))";
+}
+
+const FindMyRepsBlock = () => {
+  const [zip, setZip] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [reps, setReps] = useState<RepGroup | null>(null);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!/^\d{5}$/.test(zip.trim())) return;
+    setLoading(true);
+    const r = await fetchRepresentativesByZip(zip.trim());
+    setReps(r);
+    setLoading(false);
+  }
+
+  return (
+    <div className="rounded-2xl border border-border/60 bg-card p-4">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        Find My Representatives
+      </p>
+      <form onSubmit={onSubmit} className="mt-2 flex gap-2">
+        <div className="relative flex-1">
+          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="\d{5}"
+            placeholder="Enter your ZIP code"
+            value={zip}
+            onChange={(e) => setZip(e.target.value.replace(/\D/g, "").slice(0, 5))}
+            className="w-full rounded-full border border-border bg-background px-10 py-2.5 text-sm placeholder:text-muted-foreground focus:border-accent focus:outline-none"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={loading || zip.length !== 5}
+          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-accent px-4 py-2.5 text-sm font-bold text-accent-foreground transition hover:opacity-90 disabled:opacity-50"
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Find
+        </button>
+      </form>
+
+      {reps && (
+        <div className="mt-4 space-y-4">
+          {(["federal", "state", "local"] as (keyof RepGroup)[]).map((level) => {
+            const items = reps[level];
+            if (items.length === 0) return null;
+            return (
+              <section key={level}>
+                <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {LEVEL_LABEL[level]}
+                </h3>
+                <ul className="space-y-2">
+                  {items.map((r, i) => (
+                    <MiniRepCard key={`${level}-${i}`} office={r.office} official={r.official} />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const MiniRepCard = ({ office, official }: { office: CivicOffice; official: CivicOfficial }) => {
+  const color = partyHex(official.party);
+  return (
+    <li
+      className="flex items-center gap-3 rounded-xl border border-border/60 bg-background p-2.5"
+      style={{ borderLeft: `4px solid ${color}` }}
+    >
+      {official.photoUrl ? (
+        <img
+          src={official.photoUrl}
+          alt={official.name}
+          className="h-10 w-10 rounded-full object-cover ring-1 ring-border"
+          onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
+        />
+      ) : (
+        <div
+          className="grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white"
+          style={{ backgroundColor: color }}
+        >
+          {official.name?.[0] ?? "?"}
+        </div>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold">{official.name}</p>
+        <p className="truncate text-[11px] text-muted-foreground">{office.name}</p>
+      </div>
+      {official.urls?.[0] && (
+        <a
+          href={official.urls[0]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-muted-foreground hover:text-foreground"
+          aria-label="Official website"
+        >
+          <ExternalLink className="h-4 w-4" />
+        </a>
+      )}
+    </li>
   );
 };
