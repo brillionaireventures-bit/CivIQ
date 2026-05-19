@@ -41,7 +41,7 @@ export const FeedTabBar = () => {
     { id: "feed", label: "Feed", icon: Home },
     { id: "compose", label: "Post", icon: PlusSquare },
     { id: "quizzes", label: "Quizzes", icon: BookOpen },
-    { id: "civipedia", label: "Civipedia", icon: Library, href: "/library" },
+    { id: "civipedia", label: "Civipedia", icon: Library, href: "/civipedia" },
     { id: "profile", label: "You", icon: UserIcon, onTap: () => setViewingUserId(me.id) },
   ];
 
@@ -75,14 +75,19 @@ export const FeedTabBar = () => {
   );
 };
 
-export const FeedShell = ({ children, hideNav = false }: { children: ReactNode; hideNav?: boolean }) => (
-  <div
-    className="flex h-full w-full flex-col overflow-hidden"
-    style={{ background: NAVY, color: INK }}
-  >
-    <div className="flex-1 overflow-y-auto">{children}</div>
-    {!hideNav && <FeedTabBar />}
-  </div>
-);
+import { useFeedEmbedded } from "../FeedApp";
+
+export const FeedShell = ({ children, hideNav = false }: { children: ReactNode; hideNav?: boolean }) => {
+  const embedded = useFeedEmbedded();
+  return (
+    <div
+      className="flex h-full w-full flex-col overflow-hidden"
+      style={{ background: NAVY, color: INK }}
+    >
+      <div className="flex-1 overflow-y-auto">{children}</div>
+      {!hideNav && !embedded && <FeedTabBar />}
+    </div>
+  );
+};
 
 export { NAVY, NAVY_2, INK, MUTED, BLUE, GOLD };

@@ -17,12 +17,12 @@ import { useDemo } from "../DemoContext";
 type Section = "learn" | "elections" | "reference" | "resources";
 
 const referenceSections = [
-  { href: "/library/documents", title: "Founding Documents", desc: "Constitution, Bill of Rights, Declaration", icon: ScrollText },
-  { href: "/library/structure", title: "Government Structure", desc: "Three branches & how a bill becomes law", icon: Building2 },
-  { href: "/library/presidents", title: "Presidents", desc: "Washington to today", icon: Crown },
-  { href: "/library/policies", title: "Policy Center", desc: "Live executive orders & policy", icon: BookOpen },
-  { href: "/library/timeline", title: "U.S. Timeline", desc: "Key events in American history", icon: ClockIcon },
-  { href: "/library/directory", title: "Directory", desc: "Current officials, all branches", icon: Users },
+  { href: "/civipedia/documents", title: "Founding Documents", desc: "Constitution, Bill of Rights, Declaration", icon: ScrollText },
+  { href: "/civipedia/structure", title: "Government Structure", desc: "Three branches & how a bill becomes law", icon: Building2 },
+  { href: "/civipedia/presidents", title: "Presidents", desc: "Washington to today", icon: Crown },
+  { href: "/civipedia/policies", title: "Policy Center", desc: "Live executive orders & policy", icon: BookOpen },
+  { href: "/civipedia/timeline", title: "U.S. Timeline", desc: "Key events in American history", icon: ClockIcon },
+  { href: "/civipedia/directory", title: "Directory", desc: "Current officials, all branches", icon: Users },
 ];
 
 const externalResources = [
@@ -61,7 +61,7 @@ export const LibraryScreen = () => {
     <div className="flex h-full flex-col">
       <header className="px-5 pt-12 pb-3">
         <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-          Library
+          Civipedia
         </p>
         <h1 className="font-display text-2xl font-bold leading-tight">
           Learn, register, explore

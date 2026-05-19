@@ -1,6 +1,6 @@
 import { createContext, ReactNode, RefObject, useCallback, useContext, useMemo, useRef, useState } from "react";
 
-export type DemoTab = "home" | "discover" | "track" | "news" | "library";
+export type DemoTab = "home" | "feed" | "discover" | "track" | "library";
 
 export interface DemoState {
   tab: DemoTab;
@@ -15,6 +15,8 @@ export interface DemoState {
   markGuideComplete: (id: string) => void;
   profileOpen: boolean;
   setProfileOpen: (b: boolean) => void;
+  composeOpen: boolean;
+  setComposeOpen: (b: boolean) => void;
   registerScrollContainer: (tab: DemoTab, ref: RefObject<HTMLElement>) => void;
   scrollActiveToTop: () => void;
 }
@@ -28,6 +30,7 @@ export const DemoProvider = ({ children }: { children: ReactNode }) => {
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
   const [completedGuides, setCompletedGuides] = useState<string[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [composeOpen, setComposeOpen] = useState(false);
 
   const scrollRefs = useRef<Partial<Record<DemoTab, RefObject<HTMLElement>>>>({});
 
@@ -61,10 +64,12 @@ export const DemoProvider = ({ children }: { children: ReactNode }) => {
         setCompletedGuides((prev) => (prev.includes(id) ? prev : [...prev, id])),
       profileOpen,
       setProfileOpen,
+      composeOpen,
+      setComposeOpen,
       registerScrollContainer,
       scrollActiveToTop,
     }),
-    [tab, selectedRepId, trackedRepIds, selectedGuideId, completedGuides, profileOpen, registerScrollContainer, scrollActiveToTop]
+    [tab, selectedRepId, trackedRepIds, selectedGuideId, completedGuides, profileOpen, composeOpen, registerScrollContainer, scrollActiveToTop]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

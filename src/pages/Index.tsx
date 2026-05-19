@@ -2,22 +2,20 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
-  Award,
   CheckCircle2,
-  MessageCircle,
+  Compass,
+  Home as HomeIcon,
+  Library,
+  MessageSquare,
   Quote,
-  Scale,
-  ShieldCheck,
   Sparkles,
-  TrendingUp,
-  Users,
   Vote,
   X as XIcon,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { CopyrightFooter } from "@/components/CopyrightFooter";
 import { PhoneFrame } from "@/components/PhoneFrame";
-import { FeedApp } from "@/feed/FeedApp";
+import { DemoApp } from "@/demo/DemoApp";
 import { FindMyReps } from "@/components/FindMyReps";
 import { LaunchNotifyForm } from "@/components/LaunchNotifyForm";
 import heroPhoto from "@/assets/hero-citizen.jpg";
@@ -26,40 +24,29 @@ import googlePlayBadge from "@/assets/google-play-badge.svg";
 
 const features = [
   {
-    icon: MessageCircle,
-    title: "Civic-first social feed",
-    body:
-      "A Twitter-style feed where every post can attach a real congressional vote — debate ideas with receipts, not vibes.",
+    icon: HomeIcon,
+    title: "Home Feed",
+    body: "Your live civic dashboard — votes, news, and reps from your district, in one place.",
   },
   {
-    icon: Award,
-    title: "Civic Index credibility score",
-    body:
-      "Earn points by passing civic-knowledge quizzes. Higher tier = higher in the feed. Newcomers start at the bottom.",
+    icon: MessageSquare,
+    title: "CivIQ Feed",
+    body: "A social feed where every post can attach a real congressional vote. Debate with receipts, not vibes.",
   },
   {
-    icon: Scale,
-    title: "Political outlook badges",
-    body:
-      "Set your stances on 8 issues + a values quiz. Every post shows where the author is coming from — no more guessing.",
-  },
-  {
-    icon: Users,
-    title: "Disagree constructively",
-    body:
-      "Agree, Disagree, Reply, or flag for missing context. Replies surface different viewpoints, not echo chambers.",
+    icon: Compass,
+    title: "Discover",
+    body: "Find your reps in seconds — by address, ZIP, or location — and follow the ones who speak for you.",
   },
   {
     icon: Vote,
-    title: "Vote-context attachments",
-    body:
-      "Pin a real bill to your post — CHIPS Act, IRA, Student Loan Relief — with how your rep voted and the final result.",
+    title: "Votes",
+    body: "Track every roll-call vote in Congress with plain-English summaries and district-impact callouts.",
   },
   {
-    icon: ShieldCheck,
-    title: "Built-in guardrails",
-    body:
-      "Posts flagged 3+ times get a warning label. Knowledge gates, not deletion — a healthier civic conversation.",
+    icon: Library,
+    title: "Civipedia",
+    body: "Learn how democracy works — founding docs, structure, presidents, policy, and a U.S. timeline.",
   },
 ];
 
@@ -127,13 +114,13 @@ const Index = () => {
             <a href="#features" className="text-muted-foreground hover:text-foreground">Features</a>
             <a href="#traction" className="text-muted-foreground hover:text-foreground">Traction</a>
             <a href="#ask" className="text-muted-foreground hover:text-foreground">The Ask</a>
-            <Link to="/library" className="text-muted-foreground hover:text-foreground">Library</Link>
+            <Link to="/civipedia" className="text-muted-foreground hover:text-foreground">Civipedia</Link>
           </nav>
           <Link
             to="/demo"
             className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition hover:bg-foreground/90"
           >
-            Try the demo <ArrowRight className="h-3.5 w-3.5" />
+            Try CivIQ <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       </header>
@@ -147,32 +134,24 @@ const Index = () => {
             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
           >
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 px-3 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
-              <Sparkles className="h-3 w-3 text-accent" /> Introducing CivIQ Feed · Social, with sources.
+              <Sparkles className="h-3 w-3 text-accent" /> CivIQ · One app for civic life.
             </span>
             <h1 className="mt-5 font-display text-5xl font-bold leading-[1.05] tracking-tight text-balance md:text-6xl lg:text-7xl">
-              The civic
+              Democracy in
               <br />
-              <span className="text-secondary">social network</span>
-              <br />
-              built on receipts.
+              <span className="text-secondary">your pocket.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg text-muted-foreground text-balance">
-              CivIQ Feed is a Twitter-style community where every post can attach a real
-              congressional vote, every user earns a Civic Index score from civic-knowledge
-              quizzes, and political outlook is on the table — not hidden.
+              Track your reps. Follow the votes. Post with receipts. Stay informed.
+              Everything a civic citizen needs — in one place.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
-                to="/feed"
-                className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-glow transition hover:translate-y-[-1px]"
-              >
-                Open CivIQ Feed <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
                 to="/demo"
-                className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-6 py-3 text-sm font-semibold backdrop-blur transition hover:border-foreground"
+                className="inline-flex items-center gap-2 rounded-full bg-accent px-7 py-3.5 text-base font-semibold text-accent-foreground shadow-glow transition hover:translate-y-[-1px]"
+                style={{ background: "#F0A500", color: "#0b1530" }}
               >
-                Try the full app demo
+                Try CivIQ <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
 
@@ -184,13 +163,7 @@ const Index = () => {
                 aria-label="Download CivIQ on the App Store (coming soon)"
                 className="inline-block transition hover:translate-y-[-1px]"
               >
-                <img
-                  src={appStoreBadge}
-                  alt="Download on the App Store"
-                  width={180}
-                  height={60}
-                  className="h-12 w-auto"
-                />
+                <img src={appStoreBadge} alt="Download on the App Store" width={180} height={60} className="h-12 w-auto" />
               </a>
               <a
                 href="#"
@@ -198,13 +171,7 @@ const Index = () => {
                 aria-label="Get CivIQ on Google Play (coming soon)"
                 className="inline-block transition hover:translate-y-[-1px]"
               >
-                <img
-                  src={googlePlayBadge}
-                  alt="Get it on Google Play"
-                  width={180}
-                  height={60}
-                  className="h-12 w-auto"
-                />
+                <img src={googlePlayBadge} alt="Get it on Google Play" width={180} height={60} className="h-12 w-auto" />
               </a>
             </div>
 
@@ -212,12 +179,8 @@ const Index = () => {
             <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
               {stats.map((s) => (
                 <div key={s.label}>
-                  <dt className="font-display text-2xl font-bold text-foreground">
-                    {s.num}
-                  </dt>
-                  <dd className="mt-0.5 text-[11px] leading-tight text-muted-foreground">
-                    {s.label}
-                  </dd>
+                  <dt className="font-display text-2xl font-bold text-foreground">{s.num}</dt>
+                  <dd className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{s.label}</dd>
                 </div>
               ))}
             </dl>
@@ -225,7 +188,7 @@ const Index = () => {
             <FindMyReps />
           </motion.div>
 
-          {/* Phone preview — CivIQ Feed live */}
+          {/* Phone preview — unified CivIQ demo */}
           <motion.div
             initial={{ opacity: 0, scale: 0.95, rotate: -4 }}
             animate={{ opacity: 1, scale: 1, rotate: -2 }}
@@ -236,7 +199,7 @@ const Index = () => {
             <div className="absolute -bottom-10 -left-6 h-72 w-72 rounded-full bg-secondary/20 blur-3xl" />
             <div className="relative animate-float">
               <PhoneFrame className="h-[640px] w-[300px] sm:h-[680px] sm:w-[320px]">
-                <FeedApp />
+                <DemoApp />
               </PhoneFrame>
             </div>
           </motion.div>
@@ -379,10 +342,11 @@ const Index = () => {
 
         <div className="mt-10 flex justify-center">
           <Link
-            to="/feed"
-            className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-glow transition hover:translate-y-[-1px]"
+            to="/demo"
+            className="inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-base font-semibold shadow-glow transition hover:translate-y-[-1px]"
+            style={{ background: "#F0A500", color: "#0b1530" }}
           >
-            Open CivIQ Feed <ArrowRight className="h-4 w-4" />
+            Try CivIQ <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </section>

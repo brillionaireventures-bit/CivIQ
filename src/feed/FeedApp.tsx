@@ -1,3 +1,4 @@
+import { createContext, ReactNode, useContext, useEffect } from "react";
 import { FeedProvider, useFeed } from "./FeedContext";
 import { FeedScreen } from "./screens/FeedScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
@@ -5,10 +6,19 @@ import { ComposerScreen } from "./screens/ComposerScreen";
 import { OnboardingScreen } from "./screens/OnboardingScreen";
 import { QuizListScreen, QuizScreen } from "./screens/QuizScreens";
 
+const EmbeddedCtx = createContext(false);
+export const useFeedEmbedded = () => useContext(EmbeddedCtx);
+
 const ScreenRouter = () => {
-  const { screen, onboardingDone } = useFeed();
-  // If user hasn't completed onboarding, force it.
-  if (!onboardingDone || screen === "onboarding") return <OnboardingScreen />;
+  const { screen, onboardingDone, setOnboardingDone } = useFeed();
+  const embedded = useFeedEmbedded();
+
+  // When embedded inside the unified demo, skip onboarding (demo has its own intro).
+  useEffect(() => {
+    if (embedded && !onboardingDone) setOnboardingDone(true);
+  }, [embedded, onboardingDone, setOnboardingDone]);
+
+  if (!embedded && (!onboardingDone || screen === "onboarding")) return <OnboardingScreen />;
   if (screen === "feed") return <FeedScreen />;
   if (screen === "compose") return <ComposerScreen />;
   if (screen === "profile") return <ProfileScreen />;
@@ -17,14 +27,17 @@ const ScreenRouter = () => {
   return <FeedScreen />;
 };
 
-/**
- * The CivIQ Feed mobile app — fully self-themed dark navy surface.
- * Renders inside any container — height-fills the parent.
- */
-export const FeedApp = () => (
-  <FeedProvider>
+export const FeedSurface = ({ embedded = false }: { embedded?: boolean }) => (
+  <EmbeddedCtx.Provider value={embedded}>
     <div className="relative h-full w-full overflow-hidden">
       <ScreenRouter />
     </div>
+  </EmbeddedCtx.Provider>
+);
+
+export const FeedApp = ({ children }: { children?: ReactNode }) => (
+  <FeedProvider>
+    <FeedSurface />
+    {children}
   </FeedProvider>
 );
