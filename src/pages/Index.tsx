@@ -19,7 +19,10 @@ import { CopyrightFooter } from "@/components/CopyrightFooter";
 import { PhoneFrame } from "@/components/PhoneFrame";
 import { FeedApp } from "@/feed/FeedApp";
 import { FindMyReps } from "@/components/FindMyReps";
+import { LaunchNotifyForm } from "@/components/LaunchNotifyForm";
 import heroPhoto from "@/assets/hero-citizen.jpg";
+import appStoreBadge from "@/assets/app-store-badge.svg";
+import googlePlayBadge from "@/assets/google-play-badge.svg";
 
 const features = [
   {
@@ -171,6 +174,38 @@ const Index = () => {
               >
                 Try the full app demo
               </Link>
+            </div>
+
+            {/* App store badges */}
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <a
+                href="#"
+                data-placeholder="true"
+                aria-label="Download CivIQ on the App Store (coming soon)"
+                className="inline-block transition hover:translate-y-[-1px]"
+              >
+                <img
+                  src={appStoreBadge}
+                  alt="Download on the App Store"
+                  width={180}
+                  height={60}
+                  className="h-12 w-auto"
+                />
+              </a>
+              <a
+                href="#"
+                data-placeholder="true"
+                aria-label="Get CivIQ on Google Play (coming soon)"
+                className="inline-block transition hover:translate-y-[-1px]"
+              >
+                <img
+                  src={googlePlayBadge}
+                  alt="Get it on Google Play"
+                  width={180}
+                  height={60}
+                  className="h-12 w-auto"
+                />
+              </a>
             </div>
 
             {/* Quick stats strip */}
