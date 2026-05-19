@@ -1,6 +1,21 @@
 import { useRef, useState } from "react";
 import { news, type BillCategory } from "@/data/civiq";
 import { useDemo } from "../DemoContext";
+import { useRealtimeFeed } from "@/hooks/useRealtimeFeed";
+import { NewContentBanner } from "@/components/live/NewContentBanner";
+import { LiveIndicator } from "@/components/live/LiveIndicator";
+
+interface LiveArticle {
+  id: string;
+  source: string;
+  title: string;
+  summary: string | null;
+  url: string;
+  image_url: string | null;
+  category: string | null;
+  published_at: string | null;
+  created_at: string;
+}
 
 const categories: ("All" | BillCategory)[] = [
   "All",
