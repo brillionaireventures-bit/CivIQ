@@ -140,14 +140,14 @@ export const HomeScreen = () => {
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto">
         {/* BLOCK 2 — Find My Reps */}
         <div className="px-4 pt-4">
           <FindMyRepsBlock />
         </div>
 
         {/* BLOCK 3 — Tabs */}
-        <nav className="mt-4 flex border-b border-border">
+        <nav className="mt-4 relative flex border-b border-border">
           {([
             { id: "foryou", label: "For You" },
             { id: "votes", label: "Votes" },
@@ -166,14 +166,22 @@ export const HomeScreen = () => {
                 }`}
               >
                 {t.label}
-                {active && (
-                  <span className="absolute inset-x-6 bottom-0 h-0.5 rounded-full bg-accent" />
-                )}
               </button>
             );
           })}
+          <span
+            className="absolute bottom-0 h-0.5 rounded-full bg-accent transition-all duration-250"
+            style={{
+              width: `${100 / TAB_ORDER.length}%`,
+              left: `${(idx * 100) / TAB_ORDER.length}%`,
+            }}
+          />
         </nav>
 
+        <SwipeNavigator
+          onSwipeLeft={() => swipeInternal(1)}
+          onSwipeRight={() => swipeInternal(-1)}
+        >
         {/* BLOCK 4 — Mixed Feed */}
         <div className="space-y-3 px-4 pb-6 pt-3">
           {visible.map((item) => {
