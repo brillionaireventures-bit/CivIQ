@@ -25,20 +25,34 @@ export const TrackScreen = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => registerScrollContainer("track", scrollRef), [registerScrollContainer]);
   const rep = selectedRepId ? getRep(selectedRepId) : getRep("r1");
+  const { pendingCount, applyPending, status } = useRealtimeFeed<LiveVote>({
+    table: "votes_live",
+    orderBy: "created_at",
+    cacheKey: "votes_live",
+    limit: 50,
+  });
   if (!rep) return null;
   const repVotes = getVotesForRep(rep.id);
   const tracked = trackedRepIds.includes(rep.id);
+
+  const onBannerTap = () => {
+    applyPending();
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
       <header className="px-5 pt-12 pb-3">
-        <button
-          onClick={() => setSelectedRepId(null)}
-          className="mb-2 inline-flex items-center gap-1 text-xs text-muted-foreground"
-        >
-          <ArrowLeft className="h-3 w-3" /> All representatives
-        </button>
+        <div className="mb-2 flex items-center justify-between">
+          <button
+            onClick={() => setSelectedRepId(null)}
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+          >
+            <ArrowLeft className="h-3 w-3" /> All representatives
+          </button>
+          <LiveIndicator status={status} />
+        </div>
         <div className="flex items-start gap-3">
           <img
             src={rep.photo}
