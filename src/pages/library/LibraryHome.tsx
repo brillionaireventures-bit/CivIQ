@@ -1,3 +1,4 @@
+import { CivipediaBackBar } from "@/components/library/CivipediaBackBar";
 import { Link } from "react-router-dom";
 import { BookOpen, Building2, Crown, ScrollText, Clock, Users } from "lucide-react";
 
@@ -13,6 +14,7 @@ const sections = [
 export default function LibraryHome() {
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <CivipediaBackBar to="/demo" label="Back to app" />
       <div className="container max-w-5xl py-12">
         <header className="mb-10">
           <p className="text-xs uppercase tracking-widest text-accent">CivIQ Library</p>

@@ -1,3 +1,4 @@
+import { CivipediaBackBar } from "@/components/library/CivipediaBackBar";
 import { useEffect, useState } from "react";
 import { Loader2, ExternalLink } from "lucide-react";
 import { fetchRecentExecutiveOrders, type ExecutiveOrder } from "@/data/apiConfig";
@@ -22,6 +23,7 @@ export default function PolicyCenter() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <CivipediaBackBar />
       <div className="container max-w-4xl py-12">
         <Breadcrumbs
           className="mb-6"
