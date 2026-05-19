@@ -84,7 +84,7 @@ export const LibraryScreen = () => {
           );
         })}
         <span
-          className="absolute bottom-0 h-0.5 rounded-full bg-accent transition-all duration-250"
+          className="absolute bottom-0 h-0.5 rounded-full bg-accent transition-all duration-300"
           style={{
             width: `${100 / SECTIONS.length}%`,
             left: `${(idx * 100) / SECTIONS.length}%`,
