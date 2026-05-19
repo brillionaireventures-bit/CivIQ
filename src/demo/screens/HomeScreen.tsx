@@ -199,6 +199,9 @@ export const HomeScreen = () => {
             </button>
           )}
         </div>
+        </SwipeNavigator>
+
+
 
         {/* BLOCK 5 — Stats strip */}
         <div className="grid grid-cols-3 gap-2 px-4 pb-4">
