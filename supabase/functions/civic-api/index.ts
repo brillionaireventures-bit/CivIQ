@@ -1,8 +1,16 @@
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
-// Free stack:
-// 1. U.S. Census Geocoder (no key) -> lat/lng + Congressional District
-// 2. @unitedstates/congress-legislators (public JSON) -> legislator details
+// Precision-first "Find My Rep" lookup.
+// Inputs supported (in order of accuracy):
+//   1. lat/lon  (browser geolocation)   → Census coordinates endpoint
+//   2. structured address (street/city/state/zip) → Census `address` endpoint
+//   3. one-line address string          → Census `onelineaddress` endpoint
+//   4. ZIP-only                         → Zippopotam centroid + Census coords,
+//                                          plus split-ZIP detection
+//
+// Response envelope:
+//   { offices, officials, precision, matchedAddress?, state?, district?,
+//     splitZip?: { districts: number[] } }
 
 interface CivicOfficial {
   name: string;
@@ -90,12 +98,21 @@ interface CensusGeoResult {
   };
 }
 
+interface GeoMatch {
+  state: string;
+  district: number | null;
+  matchedAddress?: string;
+}
+
 function extractDistrict(geos: Record<string, Array<Record<string, unknown>>>): number | null {
   for (const key of Object.keys(geos)) {
     if (/Congressional Districts/i.test(key)) {
       const entry = geos[key]?.[0];
       if (!entry) continue;
-      const cd = (entry["BASENAME"] ?? entry["CD119"] ?? entry["CD118"] ?? entry["CD"]) as string | number | undefined;
+      const cd = (entry["BASENAME"] ?? entry["CD119"] ?? entry["CD118"] ?? entry["CD"]) as
+        | string
+        | number
+        | undefined;
       if (cd !== undefined && cd !== null) {
         const n = Number(cd);
         if (!Number.isNaN(n)) return n;
@@ -105,7 +122,24 @@ function extractDistrict(geos: Record<string, Array<Record<string, unknown>>>): 
   return null;
 }
 
-async function censusByCoords(lon: number, lat: number): Promise<{ state: string; district: number | null } | null> {
+function extractAllDistricts(geos: Record<string, Array<Record<string, unknown>>>): number[] {
+  const out: number[] = [];
+  for (const key of Object.keys(geos)) {
+    if (/Congressional Districts/i.test(key)) {
+      for (const entry of geos[key] ?? []) {
+        const cd = (entry["BASENAME"] ?? entry["CD119"] ?? entry["CD118"] ?? entry["CD"]) as
+          | string
+          | number
+          | undefined;
+        const n = Number(cd);
+        if (!Number.isNaN(n) && !out.includes(n)) out.push(n);
+      }
+    }
+  }
+  return out;
+}
+
+async function censusByCoords(lon: number, lat: number): Promise<GeoMatch | null> {
   const u = new URL("https://geocoding.geo.census.gov/geocoder/geographies/coordinates");
   u.searchParams.set("x", String(lon));
   u.searchParams.set("y", String(lat));
@@ -113,11 +147,12 @@ async function censusByCoords(lon: number, lat: number): Promise<{ state: string
   u.searchParams.set("vintage", "Current_Current");
   u.searchParams.set("layers", "all");
   u.searchParams.set("format", "json");
-  // Census API can flake — retry a couple of times
   for (let i = 0; i < 3; i++) {
     const r = await fetch(u.toString());
     if (r.ok) {
-      const j = await r.json() as { result?: { geographies?: Record<string, Array<Record<string, unknown>>> } };
+      const j = (await r.json()) as {
+        result?: { geographies?: Record<string, Array<Record<string, unknown>>> };
+      };
       const geos = j.result?.geographies;
       if (geos) {
         const states = geos["States"]?.[0];
@@ -130,28 +165,123 @@ async function censusByCoords(lon: number, lat: number): Promise<{ state: string
   return null;
 }
 
-async function geocodeAddress(address: string): Promise<{ state: string; district: number | null } | null> {
+async function geocodeOneline(address: string): Promise<GeoMatch | null> {
   const u = new URL("https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress");
   u.searchParams.set("address", address);
   u.searchParams.set("benchmark", "Public_AR_Current");
   u.searchParams.set("vintage", "Current_Current");
   u.searchParams.set("layers", "all");
   u.searchParams.set("format", "json");
-
   const r = await fetch(u.toString());
   if (!r.ok) return null;
-  const j = await r.json() as CensusGeoResult;
+  const j = (await r.json()) as CensusGeoResult;
   const m = j.result?.addressMatches?.[0];
   if (!m) return null;
   const state = (m.addressComponents?.state ?? "").toUpperCase();
-  return { state, district: extractDistrict(m.geographies ?? {}) };
+  return {
+    state,
+    district: extractDistrict(m.geographies ?? {}),
+    matchedAddress: m.matchedAddress,
+  };
 }
 
-async function zipLookup(zip: string): Promise<{ state: string; district: number | null } | null> {
-  // Zippopotam.us is free, no key
+// Structured-address endpoint — more precise than oneline because the parts
+// are parsed for us. Used by authoritative tools.
+async function geocodeStructured(parts: {
+  street: string;
+  city?: string;
+  state: string;
+  zip: string;
+}): Promise<GeoMatch | null> {
+  const u = new URL("https://geocoding.geo.census.gov/geocoder/geographies/address");
+  u.searchParams.set("street", parts.street);
+  if (parts.city) u.searchParams.set("city", parts.city);
+  u.searchParams.set("state", parts.state);
+  u.searchParams.set("zip", parts.zip);
+  u.searchParams.set("benchmark", "Public_AR_Current");
+  u.searchParams.set("vintage", "Current_Current");
+  u.searchParams.set("layers", "all");
+  u.searchParams.set("format", "json");
+  const r = await fetch(u.toString());
+  if (!r.ok) return null;
+  const j = (await r.json()) as CensusGeoResult;
+  const m = j.result?.addressMatches?.[0];
+  if (!m) return null;
+  const state = (m.addressComponents?.state ?? parts.state).toUpperCase();
+  return {
+    state,
+    district: extractDistrict(m.geographies ?? {}),
+    matchedAddress: m.matchedAddress,
+  };
+}
+
+// Detect whether a ZIP's ZCTA intersects multiple congressional districts.
+// Uses Census TIGERweb MapServer's spatial intersect with the ZCTA polygon.
+// Cached per-ZIP in memory for 24h.
+const splitZipCache = new Map<string, { districts: number[]; at: number }>();
+const SPLIT_ZIP_TTL = 24 * 60 * 60 * 1000;
+
+async function detectSplitZip(zip: string): Promise<number[]> {
+  const cached = splitZipCache.get(zip);
+  if (cached && Date.now() - cached.at < SPLIT_ZIP_TTL) return cached.districts;
+  try {
+    // Look up ZCTA polygon, then query CD layer with that geometry.
+    const zctaUrl = new URL(
+      "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/0/query",
+    );
+    zctaUrl.searchParams.set("where", `ZCTA5='${zip}'`);
+    zctaUrl.searchParams.set("outFields", "ZCTA5");
+    zctaUrl.searchParams.set("returnGeometry", "true");
+    zctaUrl.searchParams.set("f", "json");
+    const zctaRes = await fetch(zctaUrl.toString());
+    if (!zctaRes.ok) return [];
+    const zctaJson = (await zctaRes.json()) as {
+      features?: Array<{ geometry?: unknown }>;
+    };
+    const geom = zctaJson.features?.[0]?.geometry;
+    if (!geom) return [];
+
+    const cdUrl = new URL(
+      "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0/query",
+    );
+    // Try the 119th CD layer; falls back to 0 features which we treat as no split.
+    const cdLayerUrl =
+      "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Legislative/MapServer/0/query";
+    const params = new URLSearchParams({
+      geometry: JSON.stringify(geom),
+      geometryType: "esriGeometryPolygon",
+      spatialRel: "esriSpatialRelIntersects",
+      outFields: "BASENAME,CD119,CD118",
+      returnGeometry: "false",
+      f: "json",
+    });
+    void cdUrl;
+    const cdRes = await fetch(`${cdLayerUrl}?${params.toString()}`);
+    if (!cdRes.ok) return [];
+    const cdJson = (await cdRes.json()) as {
+      features?: Array<{ attributes?: Record<string, unknown> }>;
+    };
+    const districts: number[] = [];
+    for (const f of cdJson.features ?? []) {
+      const a = f.attributes ?? {};
+      const cd = (a["BASENAME"] ?? a["CD119"] ?? a["CD118"]) as string | number | undefined;
+      const n = Number(cd);
+      if (!Number.isNaN(n) && !districts.includes(n)) districts.push(n);
+    }
+    splitZipCache.set(zip, { districts, at: Date.now() });
+    return districts;
+  } catch (e) {
+    console.warn("detectSplitZip error", e);
+    return [];
+  }
+}
+
+async function zipLookup(zip: string): Promise<GeoMatch | null> {
   const r = await fetch(`https://api.zippopotam.us/us/${zip}`);
   if (!r.ok) return null;
-  const j = await r.json() as { places?: Array<{ latitude: string; longitude: string; "state abbreviation": string }> };
+  const j = (await r.json()) as {
+    places?: Array<{ latitude: string; longitude: string; "state abbreviation": string }>;
+  };
   const place = j.places?.[0];
   if (!place) return null;
   const lat = Number(place.latitude);
@@ -161,80 +291,174 @@ async function zipLookup(zip: string): Promise<{ state: string; district: number
   return { state, district: fromCensus?.district ?? null };
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  try {
-    const url = new URL(req.url);
-    const address = (url.searchParams.get("address") ?? "").trim();
-    if (!address || address.length > 200) {
-      return new Response(JSON.stringify({ error: "address required (1-200 chars)" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+function buildPayload(
+  geo: GeoMatch,
+  legislators: Legislator[],
+  extras: Record<string, unknown>,
+) {
+  const stateAbbr = geo.state.toUpperCase();
+  const stateLower = stateAbbr.toLowerCase();
+  const officials: CivicOfficial[] = [];
+  const offices: CivicOffice[] = [];
+
+  for (const l of legislators) {
+    const term = l.terms?.[l.terms.length - 1];
+    if (!term) continue;
+    if (term.type === "sen" && term.state.toUpperCase() === stateAbbr) {
+      const idx = officials.length;
+      officials.push(legislatorToOfficial(l, term));
+      offices.push({
+        name: `U.S. Senator — ${stateAbbr}`,
+        divisionId: `ocd-division/country:us/state:${stateLower}`,
+        levels: ["country"],
+        roles: ["legislatorUpperBody"],
+        officialIndices: [idx],
       });
     }
+  }
 
-    // ZIP-only inputs go straight to the ZIP path; otherwise try the address geocoder first
-    const isZip = /^\d{5}$/.test(address);
-    let geo = isZip ? await zipLookup(address) : await geocodeAddress(address);
-    if (!geo) geo = isZip ? await geocodeAddress(address) : await zipLookup(address);
-    if (!geo || !geo.state) {
-      return new Response(JSON.stringify({ error: "Could not geocode address" }), {
-        status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const legislators = await getLegislators();
-    const stateAbbr = geo.state.toUpperCase();
-    const stateLower = stateAbbr.toLowerCase();
-
-    const officials: CivicOfficial[] = [];
-    const offices: CivicOffice[] = [];
-
-    // Find current senators for this state
+  if (geo.district !== null) {
     for (const l of legislators) {
       const term = l.terms?.[l.terms.length - 1];
       if (!term) continue;
-      if (term.type === "sen" && term.state.toUpperCase() === stateAbbr) {
+      if (
+        term.type === "rep" &&
+        term.state.toUpperCase() === stateAbbr &&
+        Number(term.district) === Number(geo.district)
+      ) {
         const idx = officials.length;
         officials.push(legislatorToOfficial(l, term));
         offices.push({
-          name: `U.S. Senator — ${stateAbbr}`,
-          divisionId: `ocd-division/country:us/state:${stateLower}`,
+          name: `U.S. House Representative — ${stateAbbr}-${geo.district}`,
+          divisionId: `ocd-division/country:us/state:${stateLower}/cd:${geo.district}`,
           levels: ["country"],
-          roles: ["legislatorUpperBody"],
+          roles: ["legislatorLowerBody"],
           officialIndices: [idx],
         });
       }
     }
+  }
 
-    // Find House rep for this district
-    if (geo.district !== null) {
-      for (const l of legislators) {
-        const term = l.terms?.[l.terms.length - 1];
-        if (!term) continue;
-        if (
-          term.type === "rep" &&
-          term.state.toUpperCase() === stateAbbr &&
-          Number(term.district) === Number(geo.district)
-        ) {
-          const idx = officials.length;
-          officials.push(legislatorToOfficial(l, term));
-          offices.push({
-            name: `U.S. House Representative — ${stateAbbr}-${geo.district}`,
-            divisionId: `ocd-division/country:us/state:${stateLower}/cd:${geo.district}`,
-            levels: ["country"],
-            roles: ["legislatorLowerBody"],
-            officialIndices: [idx],
-          });
-        }
+  return {
+    offices,
+    officials,
+    state: stateAbbr,
+    district: geo.district,
+    matchedAddress: geo.matchedAddress,
+    ...extras,
+  };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  try {
+    const url = new URL(req.url);
+    const sp = url.searchParams;
+
+    const lat = sp.get("lat");
+    const lon = sp.get("lon");
+    const street = (sp.get("street") ?? "").trim();
+    const city = (sp.get("city") ?? "").trim();
+    const stateParam = (sp.get("state") ?? "").trim().toUpperCase();
+    const zip = (sp.get("zip") ?? "").trim();
+    const address = (sp.get("address") ?? "").trim();
+
+    const legislators = await getLegislators();
+
+    // 1. Coordinates path (most accurate)
+    if (lat && lon) {
+      const la = Number(lat);
+      const lo = Number(lon);
+      if (Number.isNaN(la) || Number.isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) {
+        return new Response(JSON.stringify({ error: "invalid lat/lon" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
       }
+      const geo = await censusByCoords(lo, la);
+      if (!geo) {
+        return new Response(JSON.stringify({ error: "Could not resolve coordinates" }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify(buildPayload(geo, legislators, { precision: "coords" })),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
-    return new Response(JSON.stringify({ offices, officials }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    // 2. Structured address path
+    if (street && stateParam && zip) {
+      if (!/^\d{5}(-\d{4})?$/.test(zip) || !/^[A-Z]{2}$/.test(stateParam)) {
+        return new Response(JSON.stringify({ error: "invalid state or zip" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      let geo = await geocodeStructured({ street, city, state: stateParam, zip });
+      // Fallback to oneline if structured fails
+      if (!geo) {
+        const oneline = [street, city, stateParam, zip].filter(Boolean).join(", ");
+        geo = await geocodeOneline(oneline);
+      }
+      if (!geo || !geo.state) {
+        return new Response(
+          JSON.stringify({
+            error:
+              "We couldn't match that address. Double-check the street number, state, and ZIP.",
+          }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify(buildPayload(geo, legislators, { precision: "exact" })),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // 3. One-line address OR ZIP-only via `address` param
+    if (address && address.length <= 200) {
+      const isZip = /^\d{5}$/.test(address);
+      if (isZip) {
+        const geo = await zipLookup(address);
+        if (!geo || !geo.state) {
+          return new Response(JSON.stringify({ error: "Could not resolve ZIP" }), {
+            status: 404,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const splitDistricts = await detectSplitZip(address);
+        const isSplit = splitDistricts.length > 1;
+        return new Response(
+          JSON.stringify(
+            buildPayload(geo, legislators, {
+              precision: isSplit ? "split_zip" : "zip_single",
+              ...(isSplit ? { splitZip: { districts: splitDistricts } } : {}),
+            }),
+          ),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const geo = await geocodeOneline(address);
+      if (!geo || !geo.state) {
+        return new Response(JSON.stringify({ error: "Could not geocode address" }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify(buildPayload(geo, legislators, { precision: "exact" })),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    return new Response(
+      JSON.stringify({
+        error: "Provide lat+lon, street+state+zip, or address",
+      }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
   } catch (e) {
     console.error("civic-api error:", e);
     return new Response(JSON.stringify({ error: (e as Error).message }), {
