@@ -103,8 +103,11 @@ export const NewsScreen = () => {
         ))}
       </div>
 
+      <NewContentBanner count={pendingCount} label="story" onTap={scrollToTop} />
+
       {/* List */}
       <ul ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto px-3 pb-24">
+
         {filtered.map((n) => (
           <li key={n.id}>
             <a
