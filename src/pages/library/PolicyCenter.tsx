@@ -95,6 +95,8 @@ export default function PolicyCenter() {
           </p>
         </section>
       </div>
+      <FloatingBackButton />
     </div>
+
   );
 }
