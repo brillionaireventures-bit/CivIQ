@@ -553,6 +553,52 @@ const Index = () => {
         </div>
       </section>
 
+      {/* ABOUT */}
+      <section id="about" className="border-t border-border/40 bg-muted/30 py-20">
+        <div className="container">
+          <div className="mx-auto max-w-4xl">
+            <div className="text-center">
+              <p className="text-xs font-semibold uppercase tracking-widest text-secondary">
+                About
+              </p>
+              <h2 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl text-balance">
+                The founder behind CivIQ
+              </h2>
+            </div>
+
+            <div className="mt-12 grid items-center gap-10 md:grid-cols-[auto_1fr]">
+              {/* Photo placeholder */}
+              <div
+                role="img"
+                aria-label="Cameron Cannon, Founder of CivIQ"
+                className="mx-auto flex h-[200px] w-[200px] items-center justify-center rounded-full border border-border bg-card shadow-sm"
+              >
+                <span className="font-display text-5xl font-bold text-muted-foreground">
+                  CC
+                </span>
+              </div>
+
+              <div className="text-center md:text-left">
+                <h3 className="font-display text-2xl font-bold">Cameron Cannon</h3>
+                <p className="mt-1 text-sm font-medium uppercase tracking-wider text-accent">
+                  Founder &amp; CEO
+                </p>
+                <p className="mt-4 text-base text-muted-foreground text-balance">
+                  Cameron founded CivIQ to give Gen Z the civic tools their generation
+                  actually deserves. He's building the first mobile-native home for vote
+                  tracking, nonpartisan news, and civic education — from Atlanta.
+                </p>
+                <p className="mt-6 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground md:justify-start">
+                  <span>Built in Atlanta, GA</span>
+                  <span aria-hidden>·</span>
+                  <span>Brillionaire Ventures LLC</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* FOOTER */}
       <footer className="border-t border-border bg-background">
         <div className="container flex flex-col items-center justify-between gap-4 py-10 md:flex-row">
