@@ -1,208 +1,201 @@
-# Plan — Make the Votes Tab Daily-Return-Worthy (8 Upgrades)
+# Plan v2 — Votes Tab Upgrades with Three Locked Decisions
 
-Scope: Votes tab on the Home screen + supporting components, data, and a small Supabase backend for reactions and streaks. All visual work stays inside the existing dark navy / gold palette and semantic tokens. No new colors, no new fonts.
-
----
-
-## Architecture overview
-
-```text
-Home → Votes tab
- ├─ Top strip
- │   ├─ <VoteStreakBadge />            (UPGRADE 8)
- │   └─ <ZipPromptOrMyRepsBanner />    (UPGRADE 7)
- ├─ <DailyDigest />                    (UPGRADE 6, redesigned)
- ├─ <FilterBar default="myreps" />     (UPGRADE 7)
- └─ For each vote:
-     <VerdictCard>                      (UPGRADE 1, redesigned)
-       ├─ Recency pill (red/gold/gray) (UPGRADE 1)
-       ├─ Tally bars + Verdict badge
-       ├─ Your Rep strip (if zip set)
-       ├─ Actions: See Who Voted / Share / Track
-       ├─ <DistrictImpactCallout />    (UPGRADE 2)
-       ├─ <VotingPatternHistory />     (UPGRADE 3, collapsible)
-       ├─ <ReactionBar />              (UPGRADE 4, persistent)
-       └─ <RelatedVotes />             (UPGRADE 5)
-```
-
-A lightweight `useZip()` hook in `DemoContext` exposes the user's saved ZIP, derived district (`GA-5` by default once a GA zip is entered), and "my reps" list.
+This revision locks the three open questions from the previous plan and re-scopes only what changes because of them. Everything else from the approved plan v1 still stands.
 
 ---
 
-## New files
+## Decision 1 — Magic-link auth gate (Supabase Auth)
 
-### Data
-- `src/data/votesRecency.ts` — pure helpers: `getRecencyTier(dateISO) → "breaking" | "recent" | "archived"`, label/color tokens (`text-destructive`, `text-accent`, `text-muted-foreground`), `relativeTime()`.
-- `src/data/districtStats.ts` — typed `DistrictStats` shape (education, healthcare, housing, economy) + `getDistrictStats(district)` reading from a small JSON cache keyed by district (seeded for `GA-5`). Fallback to "Data unavailable" if missing. Source label constant: `"U.S. Census Bureau ACS 2023"`.
-- `src/data/categoryImpactMap.ts` — maps `bill.category` → which `DistrictStats` fields to render (Education, Healthcare, Housing, Economy, Other).
-- `src/data/relatedVotes.ts` — `getRelatedVotes(billId, limit=3)` pulling votes whose bill shares the same `category`, excluding self, sorted by recency.
+### New files
+- `src/hooks/useAuth.ts` — wraps Supabase Auth. Subscribes to `onAuthStateChange` first, then calls `getSession()` (per Lovable auth pattern). Exposes `{ user, session, loading, signInWithMagicLink(email), signOut() }`. Persists session via Supabase's default `localStorage` adapter (already configured in `client.ts`).
+- `src/components/auth/SignInGate.tsx` — Compact bottom-sheet modal. Title: "Sign in to save your progress". Single email input + "Send magic link" button. After submit: success state "Check your inbox — we sent a link to {email}". No password. Magic link `emailRedirectTo: window.location.origin + "/demo"`.
+- `src/components/auth/RequireAuth.tsx` — Render-prop / wrapper: `<RequireAuth onGuestAttempt={...}>{children}</RequireAuth>`. When guest clicks a gated control, intercepts and opens `SignInGate`. Used by `ReactionBarLive`, `TrackButton`, and the streak hook's first interaction.
+- `src/pages/AuthCallback.tsx` (optional, only if Supabase redirects don't auto-resolve) — Tiny page that calls `supabase.auth.getSessionFromUrl()` then navigates to `/demo`. Otherwise the default `detectSessionInUrl` handles it.
 
-### Components — Votes feature (`src/components/votes/`)
-- `VerdictCardV2.tsx` — full redesign per UPGRADE 1. Replaces today's `VerdictCard` usage on the Votes tab (old file kept temporarily for the For You feed compact path; will be deleted in cleanup step). Sections: Recency pill, headline title, 2-sentence summary, tally bars (animated width), large PASSED/FAILED badge, optional Your Rep strip (only when `zip` set), action row.
-- `YourRepStrip.tsx` — extracted Your Rep row (photo, name + party chip, big YEA/NAY pill).
-- `VoteTally.tsx` — extracted YEA/NAY bars (exact count, percent under bar). Animates from 0 on mount.
-- `WhoVotedPanel.tsx` — expansion under "See Who Voted": party-grouped breakdown using `tallies[billId].byParty` (added below).
-- `VotingPatternHistory.tsx` — UPGRADE 3. Collapsed by default. Lists last 5 votes from `getVotesForRep(repId)` filtered by `bill.category`. Footer stats from `rep.bipartisanScore`. Only renders when current vote's rep is in the user's "my reps" set.
-- `ReactionBarLive.tsx` — UPGRADE 4 reactions persisted to Supabase (`votes_reactions`). Optimistic update, count animation (CSS keyframe `pop` on change), gold highlight on selected reaction. Replaces `ReactionBar.tsx`.
-- `RelatedVotes.tsx` — UPGRADE 5. Compact list of 2–3 related votes by category; each row is tappable and scrolls/swaps to that card (uses an in-page `selectedBillId` state to expand it).
-- `DailyDigestV2.tsx` — UPGRADE 6 redesign. Dark navy `bg-card` with `border-accent/40` and gold header. Title switches `Today in Congress` / `Yesterday in Congress` based on `Date.now()` vs digest date. Lists up to 5 most significant votes. Footer: `Your reps voted with your interests on X of Y bills`. Dismiss button stores `civiq:digest:dismissed:<YYYY-MM-DD>` in `localStorage` (not sessionStorage). Reappears next morning automatically.
-- `VoteStreakBadge.tsx` — UPGRADE 8. Reads streak from Supabase (`user_streaks`) for logged-in user, falls back to `localStorage` for anonymous. Shows `🗳️ N day vote streak`. Triggers milestone celebration overlay at 7 / 30 / 100 days.
-- `MilestoneCelebration.tsx` — Lightweight confetti-free overlay (CSS scale + fade). Renders once per milestone (gated by `localStorage` flag).
-- `FilterBar.tsx` — UPGRADE 7. Two pills: `My Reps` (default if ZIP set) / `All`. When `My Reps` active, shows banner "Showing votes from your N representatives" with `Change ZIP` and `See all votes` links.
-- `ZipPromptInline.tsx` — UPGRADE 7. Shown above feed when no ZIP. Gold-bordered inline input. Submits to the same `useZip()` setter used by Find My Reps.
+### Supabase config
+- Call `supabase--configure_auth` with `disable_signup: false`, `external_anonymous_users_enabled: false`, `auto_confirm_email: false`, `password_hibp_enabled: true`. (Magic link is part of email auth — no separate toggle.)
+- Site URL / redirect URLs: the user must add their preview + published URLs in Cloud → Auth → URL Configuration. The plan will surface a one-line reminder after migration runs (this is the only manual step).
 
-### Hooks
-- `src/hooks/useZip.ts` — Reads/writes ZIP in `localStorage` (`civiq:user:zip`), derives `district` and `myRepIds` (looks up `representatives` filtered by `state` + `district`). Exposes `{ zip, district, myReps, setZip, clear }`.
-- `src/hooks/useVoteStreak.ts` — On Votes tab mount, increments streak if last visit was yesterday, resets if older, no-op if same day. Persists to Supabase when authed, `localStorage` otherwise. Returns `{ streak, milestoneJustReached }`.
-- `src/hooks/useReactions.ts` — Loads aggregate counts for a `billId` from Supabase, exposes `react(type)` with optimistic update + persistence.
+### Gating rules (which interactions require auth)
+| Action | Guest behavior |
+|---|---|
+| Read votes, news, library | Allowed |
+| Tap reaction | Open `SignInGate` |
+| Tap "Track this bill" | Open `SignInGate` |
+| Tap "Track this rep" / follow rep | Open `SignInGate` |
+| Streak counts toward total | Streak only starts after first sign-in; before that, no streak badge is shown |
+| Daily Digest dismiss | Allowed (localStorage) — purely UI state |
 
-### Supabase Edge Functions
-- `supabase/functions/daily-digest/index.ts` — Scheduled function (pg_cron at 6am UTC, configurable). Pulls most recent 24h of `votes` for the demo seeded set (since this app uses curated demo data, the function will read from a `daily_digest` table seeded by the same function with deterministic picks). Writes one row to `daily_digest` keyed by date. The frontend reads the latest row via `supabase.from('daily_digest').select().order('date').limit(1)`.
-- `supabase/functions/census-district-stats/index.ts` — Wraps the existing `census-api` function to return shaped `DistrictStats`. Caches per district for 30 days in `district_stats_cache` table.
+`SignInGate` shows once per session for the same email. The "Sign in to save your progress" copy appears as the subtitle.
 
-### Data extensions
-- `src/data/votesEnrichment.ts` (modify) — extend `tallies[billId]` with `byParty: { dem: {yea, nay}, rep: {yea, nay}, ind: {yea, nay} }` for UPGRADE 1's "See Who Voted" expansion. Add 2-sentence plain-English summaries for any bill missing one.
+### Storage migration
+- When a guest signs in for the first time, `useReactions` and `useVoteStreak` migrate any local-only state into Supabase (insert reactions keyed by `user.id`, upsert streak). Guarded with a `civiq:migrated:<uid>` flag in `localStorage`.
 
----
+### Modified files (auth)
+- `src/integrations/supabase/client.ts` — **not edited** (auto-generated, already has localStorage session persistence).
+- `src/App.tsx` — wrap routes in an `AuthProvider` that exposes `useAuth()` via context. Add `/auth/callback` route if needed.
+- `src/demo/DemoContext.tsx` — keep, but `trackedRepIds` becomes derived from Supabase when signed in (`tracked_reps` table — see schema below).
 
-## Modified files
-
-### `src/demo/screens/HomeScreen.tsx`
-- Pull `useZip()` and `useVoteStreak()` at top of component.
-- When `tab === "votes"`, render this block before the feed:
-  1. `<VoteStreakBadge />`
-  2. If no ZIP: `<ZipPromptInline />`. Else: `<MyRepsBanner />`.
-  3. `<DailyDigestV2 />`
-  4. `<FilterBar value={voteFilter} onChange={setVoteFilter} />`
-- Replace the existing vote rendering branch with:
-  ```tsx
-  <VerdictCardV2 vote={item.vote} bill={item.bill} rep={item.rep} expanded={selectedBillId === item.bill.id} onToggle={...}>
-    <DistrictImpactCallout billId={item.bill.id} category={item.bill.category} district={district} />
-    <VotingPatternHistory repId={item.rep.id} category={item.bill.category} isMyRep={myRepIds.includes(item.rep.id)} />
-    <ReactionBarLive billId={item.bill.id} />
-    <RelatedVotes billId={item.bill.id} onPick={setSelectedBillId} />
-  </VerdictCardV2>
-  ```
-- Filter `data.votes` by `myRepIds` when filter is `myreps`.
-- Auto-scroll handling for "tap related vote" — `useEffect` on `selectedBillId` scrolling its card into view.
-
-### `src/demo/DemoContext.tsx`
-- Add `voteFilter: "myreps" | "all"` + setter (default derived from zip presence).
-- Add `selectedBillId` + setter (used to expand a specific card).
-- Surface `useZip` values through context so other screens can read the same ZIP.
-
-### `src/data/civiq.ts`
-- Add `getVotesByCategory(category, limit?)`.
-- Add `getRepsByDistrict(state, district)`.
-
-### `src/components/votes/VerdictCard.tsx`
-- Mark deprecated; remove once all callers are on `VerdictCardV2`. (No callers remain after HomeScreen + TrackScreen migrate — see below.)
-
-### `src/demo/screens/TrackScreen.tsx`
-- Swap `VerdictCard` → `VerdictCardV2` with the same children stack to keep parity.
-- Keep `PromiseCheck` and `RippleEffect` rendering (no UPGRADE-spec change for Track screen).
-
-### `supabase/config.toml`
-- Add config block for `daily-digest` and `census-district-stats` functions if non-default settings are needed (e.g. `verify_jwt = false` for the digest cron).
-
----
-
-## Supabase schema (single migration)
-
+### New Supabase tables (added to the migration from plan v1)
 ```sql
--- Reactions on votes
-create table public.votes_reactions (
-  id uuid primary key default gen_random_uuid(),
+-- Tracked bills (was localStorage)
+create table public.tracked_bills (
   user_id uuid not null,
-  bill_id text not null,           -- maps to civiq Bill.id
-  reaction text not null check (reaction in ('outraged','disappointed','expected','approved','celebrating')),
+  bill_id text not null,
   created_at timestamptz not null default now(),
-  unique (user_id, bill_id)         -- one reaction per user per bill (replace on change)
+  primary key (user_id, bill_id)
 );
-alter table public.votes_reactions enable row level security;
--- Public read of aggregate counts via a view (see below); writes require auth.
-create policy "anyone can read reactions" on public.votes_reactions for select using (true);
-create policy "auth users insert own reaction" on public.votes_reactions for insert
-  to authenticated with check (auth.uid() = user_id);
-create policy "auth users update own reaction" on public.votes_reactions for update
-  to authenticated using (auth.uid() = user_id);
-create policy "auth users delete own reaction" on public.votes_reactions for delete
-  to authenticated using (auth.uid() = user_id);
+alter table public.tracked_bills enable row level security;
+create policy "own tracked bills read" on public.tracked_bills for select to authenticated using (auth.uid() = user_id);
+create policy "own tracked bills write" on public.tracked_bills for insert to authenticated with check (auth.uid() = user_id);
+create policy "own tracked bills delete" on public.tracked_bills for delete to authenticated using (auth.uid() = user_id);
 
--- Aggregated counts (cheap read for the bar)
-create view public.votes_reactions_counts as
-  select bill_id, reaction, count(*)::int as count
-  from public.votes_reactions group by bill_id, reaction;
-
--- Vote streaks per user
-create table public.user_streaks (
-  user_id uuid primary key,
-  current_streak int not null default 0,
-  longest_streak int not null default 0,
-  last_visit_date date not null default current_date,
-  milestones_reached int[] not null default '{}',
-  updated_at timestamptz not null default now()
+-- Tracked reps (replaces in-memory trackedRepIds when signed in)
+create table public.tracked_reps (
+  user_id uuid not null,
+  rep_id text not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, rep_id)
 );
-alter table public.user_streaks enable row level security;
-create policy "users read own streak" on public.user_streaks for select
-  to authenticated using (auth.uid() = user_id);
-create policy "users upsert own streak" on public.user_streaks for insert
-  to authenticated with check (auth.uid() = user_id);
-create policy "users update own streak" on public.user_streaks for update
-  to authenticated using (auth.uid() = user_id);
-
--- Daily digest cache (written by scheduled function)
-create table public.daily_digest (
-  date date primary key,
-  payload jsonb not null,
-  created_at timestamptz not null default now()
-);
-alter table public.daily_digest enable row level security;
-create policy "anyone can read digest" on public.daily_digest for select using (true);
--- writes happen via service-role from the edge function (RLS bypassed)
-
--- Census stats cache (30-day TTL enforced at read time)
-create table public.district_stats_cache (
-  district text primary key,
-  payload jsonb not null,
-  fetched_at timestamptz not null default now()
-);
-alter table public.district_stats_cache enable row level security;
-create policy "anyone can read district cache" on public.district_stats_cache for select using (true);
+alter table public.tracked_reps enable row level security;
+create policy "own tracked reps read" on public.tracked_reps for select to authenticated using (auth.uid() = user_id);
+create policy "own tracked reps write" on public.tracked_reps for insert to authenticated with check (auth.uid() = user_id);
+create policy "own tracked reps delete" on public.tracked_reps for delete to authenticated using (auth.uid() = user_id);
 ```
 
-Auth: the existing app has no login flow. To stay functional for the demo, reactions and streaks will fall back to `localStorage` when `auth.uid()` is null. We do **not** flip the app to require auth in this plan. If you want the full Supabase-backed experience to be live for every user, we should add an email auth step as a separate request.
+Plus the `votes_reactions`, `user_streaks`, `daily_digest`, and `district_stats_cache` tables already specified in plan v1.
 
 ---
 
-## Verification checklist
+## Decision 2 — Any U.S. ZIP via existing `census-api`
 
-1. Votes tab loads with streak badge, ZIP prompt or My Reps banner, then Daily Digest, then filter bar.
-2. Each vote card shows recency pill in the right color tier, plain-English summary, animated YEA/NAY bars with counts + percentages, PASSED/FAILED badge.
-3. With ZIP set: Your Rep strip appears with photo, party, large YEA/NAY pill. Without ZIP: section hidden.
-4. "See Who Voted" expands into party-grouped breakdown using `tallies[billId].byParty`.
-5. Voting Pattern collapsed by default, expands to last 5 same-category votes + stats. Only visible for user's own reps.
-6. Reaction tap optimistically increments, persists to `votes_reactions`, highlights selected in gold, animates count.
-7. Related Votes shows 2–3 same-category items; tapping scrolls and expands that card.
-8. Daily Digest shows on first visit each day, dismiss persists in `localStorage` keyed by date, returns next day.
-9. My Reps filter is default when ZIP set; All filter shows full set. Banner text reflects rep count.
-10. Streak increments on first Votes-tab visit per day; milestone overlays fire at 7/30/100.
-11. No TS errors; no new colors/fonts; semantic tokens only.
+### New / modified files
+
+- `supabase/functions/census-api/index.ts` (modify) — add optional `zip` query param. When `zip` is provided:
+  1. Map ZIP → state FIPS + congressional district. The cleanest source already in this project is `GEOCODIO_KEY` (Geocodio returns congressional district for any ZIP). Add a small helper that calls `https://api.geocod.io/v1.7/geocode?q={zip}&fields=cd&api_key=...` and picks the **highest-population** district when multiple are returned (Geocodio returns weighted population shares).
+  2. If the ZIP spans multiple districts, include `multi_district: true` and `chosen_district: "GA-5"` in the JSON response so the UI can disclose it.
+  3. Pass `state` + `district` to the existing ACS call.
+  4. Return shaped `DistrictStats` (education, healthcare, housing, economy) instead of raw ACS arrays. This means the function now does its own ACS field expansion (B14005 series for school enrollment, B27001 for health insurance, B25064 for median rent, B25003 for tenure, B19013 for income, B23025 for unemployment). Add a typed response wrapper at the top of the file.
+
+- `src/hooks/useDistrictStats.ts` — input: `zip`. Behavior:
+  1. Read `civiq:district:<zip>` from `localStorage`. If present and `fetched_at` < 30 days old, return it.
+  2. Otherwise call `supabase.functions.invoke('census-api', { body: { zip } })`.
+  3. On success: cache to `localStorage` with `fetched_at`.
+  4. On failure or `data === null`: return `{ stats: null, unavailable: true }` so the callout hides gracefully.
+
+- `src/components/votes/DistrictImpactCallout.tsx` (rewrite) — props: `{ billId, category, zip }`. Uses `useDistrictStats(zip)`. If `unavailable`, returns `null`. Otherwise renders the category-specific stat:
+  | Category | Field shown |
+  |---|---|
+  | Education | borrowers_count, schools_count |
+  | Healthcare | uninsured_count, medicare_recipients |
+  | Housing | median_rent, renter_pct |
+  | Economy | median_income, unemployment_rate |
+  | Other | hide section |
+
+  Footer: `What this means for {district}` + `Source: U.S. Census Bureau ACS 2023`. If `multi_district`, append `Most-populated district shown.`
+
+- `src/data/categoryImpactMap.ts` — unchanged from plan v1; maps `bill.category` → fields.
+
+### Removed from plan v1
+- `src/data/districtStats.ts` (the seeded GA-5 JSON) — no longer needed.
+- `supabase/functions/census-district-stats/index.ts` — folded into the existing `census-api` function instead of adding a new one.
+- `district_stats_cache` Supabase table — replaced by `localStorage` per-user cache (per Decision 2).
+
+### Secrets
+- Requires `CENSUS_KEY` (already set) and `GEOCODIO_KEY` (already set). No new secrets.
 
 ---
 
-## Not in scope
+## Decision 3 — Keep `VoteCard.tsx` and `ReactionBar.tsx` as compact fallback
 
-- Real Congress.gov roll-call ingestion (the app is demo-data driven; `tallies` stays curated). The plan adds the function and table so a real ingest can drop in later without UI changes.
-- Email/password auth flow (Supabase persistence degrades gracefully to `localStorage`).
-- Push notifications for digest.
-- Civic Index points wiring across other tabs — UPGRADE 8 awards streak milestones locally; cross-tab point ledger is a separate feature.
+### Concrete impact
+- `src/demo/components/feed-cards/VoteCard.tsx` — **unchanged**, used on Home → For You feed.
+- `src/components/votes/ReactionBar.tsx` — **unchanged**, kept available for any compact surface that wants the local-only version.
+- `src/components/votes/VerdictCardV2.tsx` (new, per plan v1) — used **only** on the Votes tab inside HomeScreen, plus TrackScreen recent votes.
+- `src/components/votes/ReactionBarLive.tsx` (new) — used **only** inside VerdictCardV2.
+- `HomeScreen.tsx`'s For You branch (`tab === "foryou"`) continues to render the existing `VoteCard`. The Votes branch (`tab === "votes"`) renders `VerdictCardV2` with the full enrichment stack.
+- The current `src/components/votes/VerdictCard.tsx` (v1) is **not** deprecated/deleted in this revision since the user wants to keep alternatives. We will simply stop calling it. (No new callers, no rename.)
 
 ---
 
-## Open questions before I build
+## Net file list after this revision
 
-1. **Auth**: Reactions/streaks are most meaningful when persistent across devices. Want me to add an email magic-link auth step (gated to the Votes tab interactions) as part of this work, or keep the `localStorage` fallback only?
-2. **District scope**: The demo currently assumes GA-5. Should the ZIP → district lookup go through the existing `census-api` / `civic-api` edge function for any US ZIP, or stay seeded for GA only?
-3. **Old `VerdictCard.tsx` + `ReactionBar.tsx`**: OK to delete after migration, or keep as compact fallbacks for the For You feed?
+### New files
+**Auth (Decision 1):**
+- `src/hooks/useAuth.ts`
+- `src/components/auth/SignInGate.tsx`
+- `src/components/auth/RequireAuth.tsx`
+- `src/contexts/AuthContext.tsx`
+
+**Hooks & data (plan v1, kept):**
+- `src/hooks/useZip.ts`
+- `src/hooks/useVoteStreak.ts`
+- `src/hooks/useReactions.ts`
+- `src/hooks/useDistrictStats.ts` *(new, Decision 2)*
+- `src/data/votesRecency.ts`
+- `src/data/categoryImpactMap.ts`
+- `src/data/relatedVotes.ts`
+
+**Votes components (plan v1, kept):**
+- `src/components/votes/VerdictCardV2.tsx`
+- `src/components/votes/YourRepStrip.tsx`
+- `src/components/votes/VoteTally.tsx`
+- `src/components/votes/WhoVotedPanel.tsx`
+- `src/components/votes/VotingPatternHistory.tsx`
+- `src/components/votes/ReactionBarLive.tsx`
+- `src/components/votes/RelatedVotes.tsx`
+- `src/components/votes/DailyDigestV2.tsx`
+- `src/components/votes/VoteStreakBadge.tsx`
+- `src/components/votes/MilestoneCelebration.tsx`
+- `src/components/votes/FilterBar.tsx`
+- `src/components/votes/ZipPromptInline.tsx`
+
+**Edge function (plan v1, kept):**
+- `supabase/functions/daily-digest/index.ts`
+
+### Modified files
+- `src/App.tsx` — wrap with `AuthProvider`.
+- `src/demo/DemoContext.tsx` — wire `trackedRepIds` and `selectedBillId` to Supabase when signed in.
+- `src/demo/screens/HomeScreen.tsx` — Votes tab layout (streak, ZIP prompt, digest, filter, new cards). For You tab unchanged.
+- `src/demo/screens/TrackScreen.tsx` — swap to `VerdictCardV2`.
+- `src/data/civiq.ts` — add `getVotesByCategory`, `getRepsByDistrict`.
+- `src/data/votesEnrichment.ts` — add `tallies[].byParty`, fill missing 2-sentence summaries.
+- `src/components/votes/DistrictImpactCallout.tsx` — rewrite to use `useDistrictStats(zip)`.
+- `supabase/functions/census-api/index.ts` — accept `zip`, do ZIP→district, return shaped `DistrictStats`.
+
+### Files kept as-is (Decision 3)
+- `src/demo/components/feed-cards/VoteCard.tsx`
+- `src/components/votes/ReactionBar.tsx`
+- `src/components/votes/VerdictCard.tsx` (kept, but no longer rendered)
+
+---
+
+## Supabase work (single migration + auth config + 1 deploy)
+
+1. `supabase--migration` — creates `votes_reactions`, `votes_reactions_counts` view, `user_streaks`, `daily_digest`, `tracked_bills`, `tracked_reps`. All with RLS as detailed above. **Drops** `district_stats_cache` from plan v1 (not needed).
+2. `supabase--configure_auth` — magic-link enabled (email auth), no auto-confirm, no anonymous users, HIBP on.
+3. `supabase--deploy_edge_functions` — `census-api` (modified) and `daily-digest` (new).
+4. `pg_cron` schedule for `daily-digest` at 6am ET (10:00 UTC) via `supabase--insert` (not migration, contains URL + anon key).
+
+---
+
+## Verification checklist (additions / changes only)
+
+1. Guest taps a reaction → `SignInGate` opens with email field. Submitting shows "Check your inbox".
+2. After clicking magic link in email → user returns signed in; reaction appears persisted in `votes_reactions` keyed by `auth.uid()`.
+3. Guest tap on "Track" also opens `SignInGate`.
+4. Entering a non-GA ZIP (e.g. `94110`, San Francisco) → `DistrictImpactCallout` shows CA-11 Census stats; ZIP/district pair cached in `localStorage` for 30 days.
+5. Entering an unsupported/invalid ZIP → callout hidden, no error toast.
+6. ZIP that spans multiple districts (e.g. `30303`) → callout shows `Most-populated district shown` note.
+7. For You feed still shows old compact `VoteCard` exactly as today.
+8. Votes tab uses the new `VerdictCardV2` for every vote.
+9. Existing `VerdictCard.tsx` and `ReactionBar.tsx` files still present, just unreferenced from active screens.
+
+---
+
+## Open questions
+
+None — Decisions 1, 2, 3 are locked. The only manual user action after I ship will be confirming the auth redirect URLs in Cloud → Auth → URL Configuration; everything else runs through tools.
+
+Reply "go" and I'll start with the Supabase migration, then auth config, then the new files in batches.
 
