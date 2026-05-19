@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useContext, useMemo, useState } from "react";
 
-export type DemoTab = "home" | "feed" | "discover" | "track" | "news" | "learn" | "profile";
+export type DemoTab = "home" | "discover" | "track" | "news" | "library";
 
 export interface DemoState {
   tab: DemoTab;
@@ -13,6 +13,8 @@ export interface DemoState {
   setSelectedGuideId: (id: string | null) => void;
   completedGuides: string[];
   markGuideComplete: (id: string) => void;
+  profileOpen: boolean;
+  setProfileOpen: (b: boolean) => void;
 }
 
 const Ctx = createContext<DemoState | null>(null);
@@ -23,6 +25,7 @@ export const DemoProvider = ({ children }: { children: ReactNode }) => {
   const [trackedRepIds, setTrackedRepIds] = useState<string[]>(["r1"]);
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
   const [completedGuides, setCompletedGuides] = useState<string[]>([]);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const value = useMemo<DemoState>(
     () => ({
@@ -40,8 +43,10 @@ export const DemoProvider = ({ children }: { children: ReactNode }) => {
       completedGuides,
       markGuideComplete: (id) =>
         setCompletedGuides((prev) => (prev.includes(id) ? prev : [...prev, id])),
+      profileOpen,
+      setProfileOpen,
     }),
-    [tab, selectedRepId, trackedRepIds, selectedGuideId, completedGuides]
+    [tab, selectedRepId, trackedRepIds, selectedGuideId, completedGuides, profileOpen]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

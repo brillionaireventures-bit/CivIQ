@@ -8,7 +8,7 @@ export const CopyrightFooter = ({ compact = false }: { compact?: boolean }) => (
   >
     <div className="container flex flex-col items-center justify-between gap-2 text-center text-[11px] text-muted-foreground md:flex-row md:text-left">
       <p>
-        © 2026 Brillionaire Ventures. All rights reserved. CivIQ™ is a
+        civiqforus.com · © 2026 Brillionaire Ventures. All rights reserved. CivIQ™ is a
         trademark of Brillionaire Ventures · Cameron Cannon, Founder · Atlanta, GA.
       </p>
       <div className="flex items-center gap-3">

@@ -1,15 +1,13 @@
-import { Compass, Vote, Newspaper, GraduationCap, User, MessagesSquare, Home } from "lucide-react";
+import { Compass, Vote, Newspaper, Home, Library } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DemoTab, useDemo } from "./DemoContext";
 
 const tabs: { id: DemoTab; label: string; icon: typeof Compass }[] = [
   { id: "home", label: "Home", icon: Home },
-  { id: "feed", label: "Feed", icon: MessagesSquare },
   { id: "discover", label: "Discover", icon: Compass },
   { id: "track", label: "Votes", icon: Vote },
   { id: "news", label: "News", icon: Newspaper },
-  { id: "learn", label: "Learn", icon: GraduationCap },
-  { id: "profile", label: "You", icon: User },
+  { id: "library", label: "Library", icon: Library },
 ];
 
 export const TabBar = () => {
@@ -24,7 +22,7 @@ export const TabBar = () => {
               <button
                 onClick={() => setTab(id)}
                 className={cn(
-                  "flex flex-col items-center gap-0.5 px-1.5 py-1 transition-colors",
+                  "flex flex-col items-center gap-0.5 px-2 py-1 transition-colors",
                   active ? "text-accent" : "text-muted-foreground"
                 )}
                 aria-label={label}
