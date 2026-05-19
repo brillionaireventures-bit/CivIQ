@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ScrollText,
   Building2,
@@ -11,6 +11,8 @@ import {
   MapPin,
 } from "lucide-react";
 import { GuideList } from "./LearnScreen";
+import { SwipeNavigator } from "@/components/SwipeNavigator";
+import { useDemo } from "../DemoContext";
 
 type Section = "learn" | "elections" | "reference" | "resources";
 
