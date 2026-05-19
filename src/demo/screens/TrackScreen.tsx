@@ -14,6 +14,11 @@ import { RepVotingPattern } from "@/components/votes/RepVotingPattern";
 import { RippleEffect } from "@/components/votes/RippleEffect";
 import { PromiseCheck } from "@/components/votes/PromiseCheck";
 import { ReactionBar } from "@/components/votes/ReactionBar";
+import { useRealtimeFeed } from "@/hooks/useRealtimeFeed";
+import { NewContentBanner } from "@/components/live/NewContentBanner";
+import { LiveIndicator } from "@/components/live/LiveIndicator";
+
+interface LiveVote { id: string; created_at: string; [k: string]: any }
 
 export const TrackScreen = () => {
   const { selectedRepId, setSelectedRepId, trackedRepIds, toggleTrack, registerScrollContainer } = useDemo();
