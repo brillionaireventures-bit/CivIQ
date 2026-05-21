@@ -73,10 +73,13 @@ export function useRealtimeFeed<T extends Row>({ table, orderBy, limit = 50, cac
   }, []);
 
   const connect = useCallback(() => {
-    if (channelRef.current) supabase.removeChannel(channelRef.current);
+    if (channelRef.current) {
+      supabase.removeChannel(channelRef.current);
+      channelRef.current = null;
+    }
     const opts: any = { event: "INSERT", schema: "public", table };
     if (filter) opts.filter = filter;
-    const ch = supabase.channel(`rt-${table}-${cacheKey}`)
+    const ch = supabase.channel(`rt-${table}-${cacheKey}-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", opts, (payload) => {
         const row = payload.new as T;
         setPending((p) => {
