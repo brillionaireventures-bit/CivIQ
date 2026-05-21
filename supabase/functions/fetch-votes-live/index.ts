@@ -11,6 +11,9 @@ async function getJson(url: string) {
   return r.json()
 }
 
+// Congress.gov currently exposes `/v3/house-vote` (aggregate party totals only).
+// We persist one aggregate row per roll-call so the votes feed populates;
+// member-level rollups can be layered in later from clerk.house.gov XML.
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
@@ -19,98 +22,72 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   )
 
-  let summary: any = { processedVotes: 0, insertedRows: 0, notifications: 0, errors: [] as string[] }
+  const summary: any = { processed: 0, inserted: 0, errors: [] as string[] }
 
   try {
-    const list = await getJson(`${BASE}/vote?limit=20&sort=date+desc`)
-    const votes: any[] = list?.votes ?? list?.results ?? []
+    const list = await getJson(`${BASE}/house-vote?limit=20&sort=updateDate+desc`)
+    const votes: any[] = list?.houseRollCallVotes ?? []
 
+    const rows: any[] = []
     for (const v of votes) {
       try {
-        const detailUrl = v.url || v.href
-        if (!detailUrl) continue
-        const detail = await getJson(detailUrl)
-        const vote = detail?.vote ?? detail
-        const congress = vote.congress ?? vote.congressNumber ?? null
-        const bill = vote.bill ?? {}
-        const billNumber = bill.number ? `${bill.type ?? ''}${bill.number}` : (vote.question || vote.rollCallNumber?.toString() || null)
-        const billTitle = bill.title ?? vote.question ?? null
-        const billSummary = bill.summary ?? null
-        const voteDate = vote.date ?? vote.startDate ?? null
-        const result = vote.result ?? null
-        const yea = vote.yeaCount ?? vote.totals?.yea ?? null
-        const nay = vote.nayCount ?? vote.totals?.nay ?? null
-        const category = vote.category ?? null
+        const congress = v.congress ?? null
+        const billNumber = v.legislationType && v.legislationNumber
+          ? `${v.legislationType}${v.legislationNumber}`
+          : (v.rollCallNumber ? `Roll ${v.rollCallNumber}` : null)
 
-        const members: any[] = vote.members ?? vote.positions ?? []
-        if (!members.length) {
-          // fall back to single aggregate row
-          const row = {
-            congress, bill_number: billNumber, bill_title: billTitle, bill_summary: billSummary,
-            vote_date: voteDate ? new Date(voteDate).toISOString() : null,
-            result, yea_count: yea, nay_count: nay, category,
-            bioguide_id: null, rep_name: null, rep_party: null, rep_state: null, rep_vote: null,
-          }
-          const { error } = await supabase.from('votes_live').upsert([row], { ignoreDuplicates: true })
-          if (error) summary.errors.push(`vote ${billNumber}: ${error.message}`)
-          summary.processedVotes++
-          continue
+        const totals = (v.votePartyTotal ?? []) as any[]
+        const yea = totals.reduce((a, t) => a + (t.yeaTotal ?? 0), 0)
+        const nay = totals.reduce((a, t) => a + (t.nayTotal ?? 0), 0)
+
+        let billTitle: string | null = null
+        let billSummary: string | null = null
+        if (v.legislationType && v.legislationNumber && congress) {
+          try {
+            const t = v.legislationType.toLowerCase()
+            const map: Record<string, string> = { hr: 'hr', s: 's', hjres: 'hjres', sjres: 'sjres', hconres: 'hconres', sconres: 'sconres', hres: 'hres', sres: 'sres' }
+            const slug = map[t] ?? t
+            const billJson = await getJson(`${BASE}/bill/${congress}/${slug}/${v.legislationNumber}`)
+            billTitle = billJson?.bill?.title ?? null
+          } catch { /* non-fatal */ }
         }
 
-        const rows = members.map((m) => ({
-          congress, bill_number: billNumber, bill_title: billTitle, bill_summary: billSummary,
-          vote_date: voteDate ? new Date(voteDate).toISOString() : null,
-          result, yea_count: yea, nay_count: nay, category,
-          bioguide_id: m.bioguideId ?? m.bioguide_id ?? null,
-          rep_name: m.fullName ?? m.name ?? null,
-          rep_party: m.party ?? m.partyCode ?? null,
-          rep_state: m.state ?? null,
-          rep_vote: m.voteCast ?? m.vote ?? m.position ?? null,
-        })).filter((r) => r.bioguide_id)
+        rows.push({
+          congress,
+          bill_number: billNumber,
+          bill_title: billTitle,
+          bill_summary: billSummary,
+          vote_date: v.startDate ? new Date(v.startDate).toISOString() : null,
+          result: v.result ?? null,
+          yea_count: yea,
+          nay_count: nay,
+          category: 'house',
+          bioguide_id: null,
+          rep_name: null,
+          rep_party: null,
+          rep_state: null,
+          rep_vote: null,
+        })
+        summary.processed++
+      } catch (e) {
+        summary.errors.push(`row: ${(e as Error).message}`)
+      }
+    }
 
-        if (!rows.length) { summary.processedVotes++; continue }
+    if (rows.length) {
+      // Pull existing identifiers in this window to dedupe (table has no unique constraint yet).
+      const keys = rows.map(r => `${r.congress}|${r.bill_number}|${r.vote_date}`)
+      const { data: existing } = await supabase
+        .from('votes_live')
+        .select('congress, bill_number, vote_date')
+        .in('bill_number', rows.map(r => r.bill_number).filter(Boolean))
+      const seen = new Set((existing ?? []).map((r: any) => `${r.congress}|${r.bill_number}|${r.vote_date}`))
+      const fresh = rows.filter((r, i) => !seen.has(keys[i]))
 
-        const { data: inserted, error } = await supabase
-          .from('votes_live')
-          .upsert(rows, { ignoreDuplicates: true })
-          .select('id, bioguide_id, rep_name, rep_vote, bill_number, bill_title')
-
-        if (error) { summary.errors.push(`votes upsert: ${error.message}`); continue }
-        summary.insertedRows += inserted?.length ?? 0
-
-        if (inserted?.length) {
-          const bioguides = [...new Set(inserted.map((r: any) => r.bioguide_id))]
-          const { data: followers } = await supabase
-            .from('follows')
-            .select('user_id, bioguide_id')
-            .in('bioguide_id', bioguides)
-
-          if (followers?.length) {
-            const byBio = new Map<string, any[]>()
-            for (const r of inserted) {
-              const arr = byBio.get(r.bioguide_id) ?? []
-              arr.push(r); byBio.set(r.bioguide_id, arr)
-            }
-            const notifs = followers.flatMap((f: any) => {
-              const rs = byBio.get(f.bioguide_id) ?? []
-              return rs.map((r) => ({
-                user_id: f.user_id,
-                type: 'vote',
-                title: `${r.rep_name} voted ${r.rep_vote} on ${r.bill_number ?? 'a bill'}`,
-                body: r.bill_title,
-                metadata: { vote_id: r.id, bioguide_id: r.bioguide_id, bill_number: r.bill_number },
-              }))
-            })
-            if (notifs.length) {
-              const { error: nErr } = await supabase.from('notifications').insert(notifs)
-              if (nErr) summary.errors.push(`notif insert: ${nErr.message}`)
-              else summary.notifications += notifs.length
-            }
-          }
-        }
-        summary.processedVotes++
-      } catch (inner) {
-        summary.errors.push(`vote err: ${(inner as Error).message}`)
+      if (fresh.length) {
+        const { data: ins, error } = await supabase.from('votes_live').insert(fresh).select('id')
+        if (error) summary.errors.push(`insert: ${error.message}`)
+        else summary.inserted = ins?.length ?? 0
       }
     }
   } catch (e) {
