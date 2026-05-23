@@ -17,6 +17,7 @@ import { ReactionBar } from "@/components/votes/ReactionBar";
 import { useRealtimeFeed } from "@/hooks/useRealtimeFeed";
 import { NewContentBanner } from "@/components/live/NewContentBanner";
 import { LiveIndicator } from "@/components/live/LiveIndicator";
+import { LiveNewsList } from "@/components/news/LiveNewsList";
 
 interface LiveVote { id: string; created_at: string; [k: string]: any }
 
@@ -136,6 +137,16 @@ export const TrackScreen = () => {
                 <RepVotingPattern repId={rep.id} category={v.bill.category} />
                 <RippleEffect billId={v.billId} />
                 <ReactionBar billId={v.billId} />
+                <div className="pt-1">
+                  <h4 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Related news
+                  </h4>
+                  <LiveNewsList
+                    source={{ mode: "topic", topic: v.bill.title }}
+                    limit={3}
+                    compact
+                  />
+                </div>
               </div>
             ))}
           </div>

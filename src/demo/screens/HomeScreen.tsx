@@ -16,7 +16,7 @@ import {
   type Bill,
   type Representative,
 } from "@/data/civiq";
-import { NewsCard } from "../components/feed-cards/NewsCard";
+import { LiveNewsList } from "@/components/news/LiveNewsList";
 import { VoteCard } from "../components/feed-cards/VoteCard";
 import { CivicFactCard, type CivicFact } from "../components/feed-cards/CivicFactCard";
 import { VerdictCard } from "@/components/votes/VerdictCard";
@@ -117,8 +117,9 @@ export const HomeScreen = () => {
   const data = useMemo(buildAll, []);
   const fullList: Item[] = useMemo(() => {
     if (tab === "votes") return data.votes;
-    if (tab === "news") return data.news;
-    return interleave(data.news, data.votes, data.facts);
+    if (tab === "news") return [];
+    // For You: votes + facts only; live news shown above
+    return interleave([], data.votes, data.facts);
   }, [tab, data]);
 
   const visible = fullList.slice(0, page * PAGE);
@@ -199,11 +200,20 @@ export const HomeScreen = () => {
         {/* BLOCK 4 — Mixed Feed */}
         <div className="space-y-3 px-4 pb-6 pt-3">
           {tab === "foryou" && (
-            <NewContentBanner count={newsPending} label="story" onTap={applyNews} />
+            <>
+              <NewContentBanner count={newsPending} label="story" onTap={applyNews} />
+              <div>
+                <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Latest civic headlines
+                </h3>
+                <LiveNewsList source={{ mode: "civic" }} limit={3} compact />
+              </div>
+            </>
           )}
+          {tab === "news" && <LiveNewsList source={{ mode: "civic" }} limit={20} />}
           {tab === "votes" && <DailyDigest />}
           {visible.map((item) => {
-            if (item.kind === "news") return <NewsCard key={item.key} article={item.article} />;
+            if (item.kind === "news") return null;
             if (item.kind === "vote") {
               if (tab === "votes") {
                 return (
@@ -219,7 +229,7 @@ export const HomeScreen = () => {
             return <CivicFactCard key={item.key} fact={item.fact} />;
           })}
 
-          {hasMore && (
+          {hasMore && tab !== "news" && (
             <button
               onClick={() => setPage((p) => p + 1)}
               className="w-full rounded-xl border border-border/60 bg-card py-3 text-sm font-semibold text-muted-foreground transition hover:border-accent/60 hover:text-foreground"
