@@ -213,7 +213,7 @@ export const HomeScreen = () => {
           {tab === "news" && <LiveNewsList source={{ mode: "civic" }} limit={20} />}
           {tab === "votes" && <DailyDigest />}
           {visible.map((item) => {
-            if (item.kind === "news") return <NewsCard key={item.key} article={item.article} />;
+            if (item.kind === "news") return null;
             if (item.kind === "vote") {
               if (tab === "votes") {
                 return (
