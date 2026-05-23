@@ -1,4 +1,4 @@
-import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -11,12 +11,24 @@ Deno.serve(async (req) => {
       });
     }
     const url = new URL(req.url);
-    const q = url.searchParams.get("q") ?? "congress OR senate OR legislation OR politics";
+    const q = url.searchParams.get("q") ?? "congress OR legislation OR voting OR government";
+    const sources = url.searchParams.get("sources") ?? "reuters,associated-press,the-hill,politico,npr";
     const language = url.searchParams.get("language") ?? "en";
     const sortBy = url.searchParams.get("sortBy") ?? "publishedAt";
     const pageSize = url.searchParams.get("pageSize") ?? "20";
-    const target = `https://newsapi.org/v2/everything?q=${encodeURIComponent(q)}&language=${encodeURIComponent(language)}&sortBy=${encodeURIComponent(sortBy)}&pageSize=${encodeURIComponent(pageSize)}&apiKey=${key}`;
-    const r = await fetch(target);
+
+    const target =
+      `https://newsapi.org/v2/everything` +
+      `?q=${encodeURIComponent(q)}` +
+      `&sources=${encodeURIComponent(sources)}` +
+      `&language=${encodeURIComponent(language)}` +
+      `&sortBy=${encodeURIComponent(sortBy)}` +
+      `&pageSize=${encodeURIComponent(pageSize)}` +
+      `&apiKey=${key}`;
+
+    const r = await fetch(target, {
+      headers: { "User-Agent": "CivIQ/1.0 (+https://civiqforus.com)" },
+    });
     const text = await r.text();
     return new Response(text, {
       status: r.status,
