@@ -16,7 +16,6 @@ import {
   type Bill,
   type Representative,
 } from "@/data/civiq";
-import { NewsCard } from "../components/feed-cards/NewsCard";
 import { LiveNewsList } from "@/components/news/LiveNewsList";
 import { VoteCard } from "../components/feed-cards/VoteCard";
 import { CivicFactCard, type CivicFact } from "../components/feed-cards/CivicFactCard";
