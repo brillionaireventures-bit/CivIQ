@@ -125,6 +125,33 @@ export type Database = {
         }
         Relationships: []
       }
+      tracked_votes: {
+        Row: {
+          bill_id: string
+          bill_number: string | null
+          bill_title: string | null
+          created_at: string
+          scheduled_date: string | null
+          user_id: string
+        }
+        Insert: {
+          bill_id: string
+          bill_number?: string | null
+          bill_title?: string | null
+          created_at?: string
+          scheduled_date?: string | null
+          user_id: string
+        }
+        Update: {
+          bill_id?: string
+          bill_number?: string | null
+          bill_title?: string | null
+          created_at?: string
+          scheduled_date?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       votes_live: {
         Row: {
           bill_number: string | null
