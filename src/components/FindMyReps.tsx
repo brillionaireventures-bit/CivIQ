@@ -253,7 +253,7 @@ export function FindMyReps() {
                 </h3>
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {items.map((r, i) => (
-                    <RepCard key={`${level}-${i}`} office={r.office} official={r.official} />
+                    <RepCard key={`${level}-${i}`} office={r.office} official={r.official} onOpen={setActiveRep} />
                   ))}
                 </ul>
               </section>
