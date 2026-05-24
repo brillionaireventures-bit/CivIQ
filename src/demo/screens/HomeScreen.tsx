@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bell, MapPin, Loader2, ExternalLink } from "lucide-react";
+import { Bell, MapPin, Loader2 } from "lucide-react";
+import { RepIQModal, type RepIQRep } from "@/components/RepIQModal";
+
+function deriveChamber(officeName: string): "House" | "Senate" | null {
+  const n = officeName.toLowerCase();
+  if (n.includes("senate") || n.includes("senator")) return "Senate";
+  if (n.includes("house") || n.includes("representative")) return "House";
+  return null;
+}
 import { Logo } from "@/components/Logo";
 import { SwipeNavigator } from "@/components/SwipeNavigator";
 import { useDemo } from "../DemoContext";
