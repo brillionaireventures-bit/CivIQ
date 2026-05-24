@@ -304,7 +304,7 @@ function RepCard({
         <p className="truncate text-sm font-semibold leading-tight">{official.name}</p>
         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
           <span
-            className="rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white"
+            className="rounded-full px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground"
             style={{ backgroundColor: color }}
           >
             {partyLabelFull[p]}
