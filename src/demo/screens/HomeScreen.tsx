@@ -348,7 +348,12 @@ const FindMyRepsBlock = () => {
                 </h3>
                 <ul className="space-y-2">
                   {items.map((r, i) => (
-                    <MiniRepCard key={`${level}-${i}`} office={r.office} official={r.official} />
+                    <MiniRepCard
+                      key={`${level}-${i}`}
+                      office={r.office}
+                      official={r.official}
+                      onOpen={setActiveRep}
+                    />
                   ))}
                 </ul>
               </section>
@@ -356,6 +361,8 @@ const FindMyRepsBlock = () => {
           })}
         </div>
       )}
+
+      <RepIQModal open={!!activeRep} rep={activeRep} onClose={() => setActiveRep(null)} />
     </div>
   );
 };
