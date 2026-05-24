@@ -127,7 +127,11 @@ export const VerdictCard = ({ vote, bill, rep }: Props) => {
         <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Your rep voted
         </p>
-        <div className="mt-1.5 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={openRep}
+          className="mt-1.5 flex w-full items-center gap-2 rounded-lg text-left transition hover:opacity-90"
+        >
           <img
             src={rep.photo}
             alt={rep.name}
@@ -144,13 +148,13 @@ export const VerdictCard = ({ vote, bill, rep }: Props) => {
             {vote.position === "Yea" ? "✓ " : vote.position === "Nay" ? "✗ " : ""}
             {vote.position.toUpperCase()}
           </span>
-        </div>
+        </button>
       </div>
 
       {/* Actions */}
       <div className="mt-3 grid grid-cols-3 gap-2">
         <ActionBtn icon={Users} label="See Who Voted" onClick={openRep} />
-        <ActionBtn icon={Share2} label="Share" onClick={share} />
+        <ActionBtn icon={Share2} label="Share" onClick={(e) => { e.stopPropagation(); share(); }} />
         <ActionBtn
           icon={Bell}
           label={tracked ? "Tracking" : "Track"}
