@@ -80,7 +80,7 @@ export const RepIQModal = ({ open, onClose, rep }: Props) => {
     : localFollowed;
 
   const handleFollow = () => {
-    if (demoRep) toggleTrack(demoRep.id);
+    if (demoRep && toggleTrack) toggleTrack(demoRep.id);
     else setLocalFollowed((v) => !v);
   };
 
