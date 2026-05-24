@@ -199,15 +199,15 @@ export async function fetchMemberDetail(
 // Helpers
 export function partyCode(partyName?: string): "D" | "R" | "I" {
   const p = (partyName ?? "").toLowerCase();
-  if (p.startsWith("democrat")) return "D";
-  if (p.startsWith("republican")) return "R";
+  if (p === "d" || p.includes("democrat")) return "D";
+  if (p === "r" || p.includes("republican")) return "R";
   return "I";
 }
 
 export const PARTY_HEX: Record<"D" | "R" | "I", string> = {
-  D: "#1D6FE8",
-  R: "#E84040",
-  I: "#F0A500",
+  D: "hsl(var(--democrat))",
+  R: "hsl(var(--republican))",
+  I: "hsl(var(--accent))",
 };
 
 export function deriveChamber(member: Pick<CongressMember, "terms">): "Senate" | "House" {

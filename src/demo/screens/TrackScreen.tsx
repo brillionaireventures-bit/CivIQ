@@ -81,17 +81,16 @@ export const TrackScreen = () => {
 };
 
 /**
- * Roll-Call section: shows either the feed (default) or the rep profile when
- * a rep is selected from the feed.
+ * Roll-Call section: always stays on the feed; rep taps open the global
+ * RepIQ modal instead of routing to a full-page/detail panel.
  */
 const RollCallSection = () => {
-  const { selectedRepId } = useDemo();
-  return selectedRepId ? <RepDetailPanel /> : <RollCallFeed />;
+  return <RollCallFeed />;
 };
 
 /* ---------------- Default feed ---------------- */
 const RollCallFeed = () => {
-  const { setSelectedRepId, openRepIQ, registerScrollContainer } = useDemo();
+  const { openRepIQ, registerScrollContainer } = useDemo();
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => registerScrollContainer("track", scrollRef), [registerScrollContainer]);
 
@@ -144,7 +143,7 @@ const RollCallFeed = () => {
             Recent roll calls
           </h3>
           {recentBills.length === 0 ? (
-            <RecentBillsFallback onPickRep={setSelectedRepId} />
+            <RecentBillsFallback />
           ) : (
             <ul className="space-y-2">
               {recentBills.map((row) => (
@@ -221,15 +220,11 @@ const RollCallFeed = () => {
   );
 };
 
-const RecentBillsFallback = ({ onPickRep }: { onPickRep: (id: string) => void }) => (
+const RecentBillsFallback = () => (
   <ul className="space-y-2">
     {bills.slice(0, 6).map((b) => (
       <li key={b.id}>
-        <button
-          type="button"
-          onClick={() => onPickRep("r1")}
-          className="group flex w-full items-start gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition hover:border-accent/60"
-        >
+        <article className="group flex w-full items-start gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition hover:border-accent/60">
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -246,7 +241,7 @@ const RecentBillsFallback = ({ onPickRep }: { onPickRep: (id: string) => void })
             <p className="mt-0.5 text-[11px] text-muted-foreground">{b.category}</p>
           </div>
           <ChevronRight className="h-4 w-4 self-center text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-        </button>
+        </article>
       </li>
     ))}
   </ul>
