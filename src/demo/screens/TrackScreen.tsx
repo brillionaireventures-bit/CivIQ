@@ -254,7 +254,7 @@ const RollCallVotesPanel = () => {
           </div>
         </section>
       </div>
-    </div>
+    </>
   );
 };
 
