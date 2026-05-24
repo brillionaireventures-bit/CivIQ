@@ -367,43 +367,53 @@ const FindMyRepsBlock = () => {
   );
 };
 
-const MiniRepCard = ({ office, official }: { office: CivicOffice; official: CivicOfficial }) => {
+const MiniRepCard = ({
+  office,
+  official,
+  onOpen,
+}: {
+  office: CivicOffice;
+  official: CivicOfficial;
+  onOpen: (r: RepIQRep) => void;
+}) => {
   const color = partyHex(official.party);
   return (
-    <li
-      className="flex items-center gap-3 rounded-xl border border-border/60 bg-background p-2.5"
-      style={{ borderLeft: `4px solid ${color}` }}
-    >
-      {official.photoUrl ? (
-        <img
-          src={official.photoUrl}
-          alt={official.name}
-          className="h-10 w-10 rounded-full object-cover ring-1 ring-border"
-          onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
-        />
-      ) : (
-        <div
-          className="grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white"
-          style={{ backgroundColor: color }}
-        >
-          {official.name?.[0] ?? "?"}
+    <li>
+      <button
+        type="button"
+        onClick={() =>
+          onOpen({
+            name: official.name,
+            photo: official.photoUrl ?? null,
+            party: official.party ?? null,
+            bioguideId: official.bioguideId ?? null,
+            officeName: office.name,
+            chamber: deriveChamber(office.name),
+          })
+        }
+        className="flex w-full items-center gap-3 rounded-xl border border-border/60 bg-background p-2.5 text-left transition hover:border-accent/60"
+        style={{ borderLeft: `4px solid ${color}` }}
+      >
+        {official.photoUrl ? (
+          <img
+            src={official.photoUrl}
+            alt={official.name}
+            className="h-10 w-10 rounded-full object-cover ring-1 ring-border"
+            onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
+          />
+        ) : (
+          <div
+            className="grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white"
+            style={{ backgroundColor: color }}
+          >
+            {official.name?.[0] ?? "?"}
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{official.name}</p>
+          <p className="truncate text-[11px] text-muted-foreground">{office.name}</p>
         </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{official.name}</p>
-        <p className="truncate text-[11px] text-muted-foreground">{office.name}</p>
-      </div>
-      {official.urls?.[0] && (
-        <a
-          href={official.urls[0]}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-muted-foreground hover:text-foreground"
-          aria-label="Official website"
-        >
-          <ExternalLink className="h-4 w-4" />
-        </a>
-      )}
+      </button>
     </li>
   );
 };
