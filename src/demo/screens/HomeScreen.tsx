@@ -34,6 +34,8 @@ import { DailyDigest } from "@/components/votes/DailyDigest";
 import { SearchOverlay } from "../components/SearchOverlay";
 import {
   fetchRepresentativesByZip,
+  partyCode,
+  PARTY_HEX,
   type RepGroup,
   type CivicOfficial,
   type CivicOffice,
@@ -286,12 +288,7 @@ const LEVEL_LABEL: Record<keyof RepGroup, string> = {
   local: "Local",
 };
 
-function partyHex(party?: string): string {
-  const p = (party ?? "").toLowerCase();
-  if (p.startsWith("democrat")) return "hsl(var(--primary))";
-  if (p.startsWith("republican")) return "hsl(var(--destructive))";
-  return "hsl(var(--accent))";
-}
+const partyLabelFull = { D: "Democrat", R: "Republican", I: "Independent" } as const;
 
 const FindMyRepsBlock = () => {
   const { openRepIQ } = useDemo();
@@ -374,7 +371,8 @@ const MiniRepCard = ({
   official: CivicOfficial;
   onOpen: (r: RepIQRep) => void;
 }) => {
-  const color = partyHex(official.party);
+  const p = partyCode(official.party);
+  const color = PARTY_HEX[p];
   return (
     <li>
       <button
@@ -409,7 +407,15 @@ const MiniRepCard = ({
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{official.name}</p>
-          <p className="truncate text-[11px] text-muted-foreground">{office.name}</p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+            <span
+              className="rounded-full px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground"
+              style={{ backgroundColor: color }}
+            >
+              {partyLabelFull[p]}
+            </span>
+            <span className="truncate text-[11px] text-muted-foreground">{office.name}</span>
+          </div>
         </div>
       </button>
     </li>
