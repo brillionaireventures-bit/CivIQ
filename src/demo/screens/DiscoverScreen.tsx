@@ -176,10 +176,18 @@ export const DiscoverScreen = () => {
             {representatives.map((r) => (
               <li key={r.id}>
                 <button
-                  onClick={() => {
-                    setSelectedRepId(r.id);
-                    setTab("track");
-                  }}
+                  type="button"
+                  onClick={() =>
+                    setActiveRep({
+                      name: r.name,
+                      photo: r.photo,
+                      party: r.party,
+                      chamber: r.chamber,
+                      state: r.state,
+                      district: r.district,
+                      demoRepId: r.id,
+                    })
+                  }
                   className="group flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition-all hover:border-accent/60 hover:shadow-soft"
                 >
                   <img
@@ -211,6 +219,8 @@ export const DiscoverScreen = () => {
           </ul>
         )}
       </div>
+
+      <RepIQModal open={!!activeRep} rep={activeRep} onClose={() => setActiveRep(null)} />
     </div>
   );
 };
