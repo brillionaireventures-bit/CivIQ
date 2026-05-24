@@ -9,7 +9,7 @@ import {
   type CivicOfficial,
   type CivicOffice,
 } from "@/data/apiConfig";
-import { RepIQModal, type RepIQRep } from "@/components/RepIQModal";
+import type { RepIQRep } from "@/components/RepIQModal";
 
 const partyLabelFull = { D: "Democrat", R: "Republican", I: "Independent" } as const;
 const ZIP_KEY = "civiq:my-reps-zip";
@@ -22,8 +22,7 @@ function deriveChamber(officeName: string): "House" | "Senate" | null {
 }
 
 export const MyRepsPanel = () => {
-  const { trackedRepIds } = useDemo();
-  const [activeRep, setActiveRep] = useState<RepIQRep | null>(null);
+  const { trackedRepIds, openRepIQ } = useDemo();
   const [zip, setZip] = useState("");
   const [submittedZip, setSubmittedZip] = useState<string | null>(null);
   const [reps, setReps] = useState<{ office: CivicOffice; official: CivicOfficial }[]>([]);
