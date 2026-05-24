@@ -373,7 +373,7 @@ function RepCard({
           />
         ) : (
           <div
-            className="flex h-12 w-12 items-center justify-center rounded-full text-sm font-bold text-white"
+            className="flex h-12 w-12 items-center justify-center rounded-full text-sm font-bold text-primary-foreground"
             style={{ backgroundColor: color }}
           >
             {official.name?.[0] ?? "?"}
