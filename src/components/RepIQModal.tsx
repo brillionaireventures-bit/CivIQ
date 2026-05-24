@@ -47,7 +47,9 @@ const partyHex: Record<Party, string> = {
 export const RepIQModal = ({ open, onClose, rep }: Props) => {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
-  const { trackedRepIds, toggleTrack } = useDemo();
+  const demo = useContext(DemoContext);
+  const trackedRepIds = demo?.trackedRepIds ?? [];
+  const toggleTrack = demo?.toggleTrack;
   const [localFollowed, setLocalFollowed] = useState(false);
 
   useEffect(() => {
