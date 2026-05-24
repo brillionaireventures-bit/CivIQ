@@ -343,7 +343,7 @@ function FilterRow<T extends string>({
               onClick={() => onChange(opt)}
               className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                 active
-                  ? "border-transparent text-white"
+                  ? "border-transparent text-primary-foreground"
                   : "border-border bg-card text-foreground hover:bg-muted"
               }`}
               style={active ? { backgroundColor: color ?? "hsl(var(--accent))" } : undefined}
