@@ -140,7 +140,7 @@ export const DiscoverScreen = () => {
               <ul className="space-y-2">
                 {zipReps.map(({ office, official }) => (
                   <li key={`${office.divisionId}-${official.name}`}>
-                    <RepCard official={official} office={office} />
+                    <RepCard official={official} office={office} onOpen={setActiveRep} />
                   </li>
                 ))}
               </ul>
