@@ -4,7 +4,7 @@ import { useDemo } from "../DemoContext";
 import { bills, news, partyBgClass, partyName, representatives } from "@/data/civiq";
 
 export const SearchOverlay = ({ onClose }: { onClose: () => void }) => {
-  const { openRepIQ } = useDemo();
+  const { openRepIQ, setTab } = useDemo();
   const [q, setQ] = useState("");
 
   useEffect(() => {
