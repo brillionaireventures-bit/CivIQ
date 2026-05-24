@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { ArrowLeft, Bell, Phone, Globe, Mail, Twitter, Check, Instagram, Facebook, Youtube, Building2, MapPin } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Bell, Phone, Globe, Mail, Twitter, Check } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import {
   getRep,
@@ -18,8 +18,13 @@ import { useRealtimeFeed } from "@/hooks/useRealtimeFeed";
 import { NewContentBanner } from "@/components/live/NewContentBanner";
 import { LiveIndicator } from "@/components/live/LiveIndicator";
 import { LiveNewsList } from "@/components/news/LiveNewsList";
+import { MyRepsPanel } from "../components/MyRepsPanel";
+
+type Section = "votes" | "reps";
+const SECTION_KEY = "civiq:votes-tab-section";
 
 interface LiveVote { id: string; created_at: string; [k: string]: any }
+
 
 export const TrackScreen = () => {
   const { selectedRepId, setSelectedRepId, trackedRepIds, toggleTrack, registerScrollContainer } = useDemo();
