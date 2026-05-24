@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, MapPin, ChevronRight, Loader2 } from "lucide-react";
-import { Link } from "react-router-dom";
 import { useDemo } from "../DemoContext";
-import { partyBgClass, partyName, representatives } from "@/data/civiq";
+import { partyBgClass, representatives } from "@/data/civiq";
 import {
   fetchAllMembers,
   fetchRepresentativesByZip,
@@ -12,11 +11,20 @@ import {
   type CivicOfficial,
   type CivicOffice,
 } from "@/data/apiConfig";
+import { RepIQModal, type RepIQRep } from "@/components/RepIQModal";
 
 const partyLabelFull = { D: "Democrat", R: "Republican", I: "Independent" } as const;
 
+function deriveChamber(officeName: string): "House" | "Senate" | null {
+  const n = officeName.toLowerCase();
+  if (n.includes("senate") || n.includes("senator")) return "Senate";
+  if (n.includes("house") || n.includes("representative")) return "House";
+  return null;
+}
+
 export const DiscoverScreen = () => {
-  const { setSelectedRepId, setTab, registerScrollContainer } = useDemo();
+  const [activeRep, setActiveRep] = useState<RepIQRep | null>(null);
+  const { registerScrollContainer } = useDemo();
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => registerScrollContainer("discover", scrollRef), [registerScrollContainer]);
   const [q, setQ] = useState("");
@@ -132,7 +140,7 @@ export const DiscoverScreen = () => {
               <ul className="space-y-2">
                 {zipReps.map(({ office, official }) => (
                   <li key={`${office.divisionId}-${official.name}`}>
-                    <RepCard official={official} office={office} />
+                    <RepCard official={official} office={office} onOpen={setActiveRep} />
                   </li>
                 ))}
               </ul>
@@ -154,7 +162,7 @@ export const DiscoverScreen = () => {
               <ul className="space-y-2">
                 {textResults.map((m) => (
                   <li key={m.bioguideId}>
-                    <MemberCard member={m} />
+                    <MemberCard member={m} onOpen={setActiveRep} />
                   </li>
                 ))}
               </ul>
@@ -168,10 +176,18 @@ export const DiscoverScreen = () => {
             {representatives.map((r) => (
               <li key={r.id}>
                 <button
-                  onClick={() => {
-                    setSelectedRepId(r.id);
-                    setTab("track");
-                  }}
+                  type="button"
+                  onClick={() =>
+                    setActiveRep({
+                      name: r.name,
+                      photo: r.photo,
+                      party: r.party,
+                      chamber: r.chamber,
+                      state: r.state,
+                      district: r.district,
+                      demoRepId: r.id,
+                    })
+                  }
                   className="group flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition-all hover:border-accent/60 hover:shadow-soft"
                 >
                   <img
@@ -203,6 +219,8 @@ export const DiscoverScreen = () => {
           </ul>
         )}
       </div>
+
+      <RepIQModal open={!!activeRep} rep={activeRep} onClose={() => setActiveRep(null)} />
     </div>
   );
 };
@@ -210,16 +228,30 @@ export const DiscoverScreen = () => {
 function RepCard({
   official,
   office,
+  onOpen,
 }: {
   official: CivicOfficial;
   office: CivicOffice;
+  onOpen: (r: RepIQRep) => void;
 }) {
   const p = partyCode(official.party);
   const color = PARTY_HEX[p];
-  const target = official.bioguideId ? `/politicians/${official.bioguideId}` : null;
 
-  const inner = (
-    <div className="group flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition-all hover:border-accent/60 hover:shadow-soft">
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        onOpen({
+          name: official.name,
+          photo: official.photoUrl ?? null,
+          party: official.party ?? p,
+          bioguideId: official.bioguideId ?? null,
+          officeName: office.name,
+          chamber: deriveChamber(office.name),
+        })
+      }
+      className="group flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition-all hover:border-accent/60 hover:shadow-soft"
+    >
       <img
         src={official.photoUrl ?? "/placeholder.svg"}
         alt={official.name}
@@ -242,47 +274,65 @@ function RepCard({
         </div>
       </div>
       <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-    </div>
+    </button>
   );
-
-  return target ? <Link to={target}>{inner}</Link> : inner;
 }
 
-function MemberCard({ member }: { member: CongressMember }) {
+function MemberCard({
+  member,
+  onOpen,
+}: {
+  member: CongressMember;
+  onOpen: (r: RepIQRep) => void;
+}) {
   const p = partyCode(member.partyName);
   const color = PARTY_HEX[p];
-  const ch = (member.terms?.item?.[0]?.chamber ?? "").toLowerCase().includes("senate")
+  const ch: "House" | "Senate" = (member.terms?.item?.[0]?.chamber ?? "")
+    .toLowerCase()
+    .includes("senate")
     ? "Senate"
     : "House";
   return (
-    <Link to={`/politicians/${member.bioguideId}`}>
-      <div className="group flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition-all hover:border-accent/60 hover:shadow-soft">
-        <img
-          src={member.depiction?.imageUrl ?? "/placeholder.svg"}
-          alt={member.name}
-          width={48}
-          height={48}
-          loading="lazy"
-          onError={(e) => ((e.target as HTMLImageElement).src = "/placeholder.svg")}
-          className="h-12 w-12 rounded-full object-cover ring-1 ring-border"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold leading-tight">{member.name}</p>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-            <span
-              className="rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white"
-              style={{ backgroundColor: color }}
-            >
-              {partyLabelFull[p]}
-            </span>
-            <span className="text-[11px] text-muted-foreground">
-              {ch} · {member.state}
-              {member.district ? `-${member.district}` : ""}
-            </span>
-          </div>
+    <button
+      type="button"
+      onClick={() =>
+        onOpen({
+          name: member.name,
+          photo: member.depiction?.imageUrl ?? null,
+          party: member.partyName ?? p,
+          state: member.state,
+          district: member.district ?? null,
+          chamber: ch,
+          bioguideId: member.bioguideId,
+        })
+      }
+      className="group flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition-all hover:border-accent/60 hover:shadow-soft"
+    >
+      <img
+        src={member.depiction?.imageUrl ?? "/placeholder.svg"}
+        alt={member.name}
+        width={48}
+        height={48}
+        loading="lazy"
+        onError={(e) => ((e.target as HTMLImageElement).src = "/placeholder.svg")}
+        className="h-12 w-12 rounded-full object-cover ring-1 ring-border"
+      />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold leading-tight">{member.name}</p>
+        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+          <span
+            className="rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white"
+            style={{ backgroundColor: color }}
+          >
+            {partyLabelFull[p]}
+          </span>
+          <span className="text-[11px] text-muted-foreground">
+            {ch} · {member.state}
+            {member.district ? `-${member.district}` : ""}
+          </span>
         </div>
-        <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
       </div>
-    </Link>
+      <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+    </button>
   );
 }

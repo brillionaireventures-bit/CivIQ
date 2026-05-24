@@ -21,7 +21,8 @@ export interface DemoState {
   scrollActiveToTop: () => void;
 }
 
-const Ctx = createContext<DemoState | null>(null);
+export const DemoContext = createContext<DemoState | null>(null);
+const Ctx = DemoContext;
 
 export const DemoProvider = ({ children }: { children: ReactNode }) => {
   const [tab, setTab] = useState<DemoTab>("home");
