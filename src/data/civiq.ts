@@ -661,6 +661,36 @@ export const getVotesForRep = (repId: string) =>
 export const partyName = (p: Party) =>
   p === "D" ? "Democrat" : p === "R" ? "Republican" : "Independent";
 
+/** Normalize any party string ("Democrat", "R", "Republican Party"...) to a Party code. */
+export function normalizeParty(raw?: string | null): Party {
+  const s = (raw ?? "").toLowerCase();
+  if (s.includes("democrat") || s.startsWith("d")) return "D";
+  if (s.includes("republican") || s.startsWith("r")) return "R";
+  return "I";
+}
+
+export const partyLabel: Record<Party, string> = {
+  D: "Democrat",
+  R: "Republican",
+  I: "Independent",
+};
+
+export const partyHex: Record<Party, string> = {
+  D: "#1D6FE8",
+  R: "#E84040",
+  I: "#F0A500",
+};
+
+/** "Senator" | "Senate" → "Senator", otherwise "Representative". */
+export function chamberLabel(t?: string | null): "Senator" | "Representative" {
+  const s = (t ?? "").toLowerCase();
+  if (s.includes("senat")) return "Senator";
+  return "Representative";
+}
+
+/** Alias kept for older callers — same logic as `normalizeParty`. */
+export const partyCode = normalizeParty;
+
 export const partyColorClass = (p: Party) =>
   p === "D" ? "text-civic-democrat" : p === "R" ? "text-civic-republican" : "text-civic-independent";
 
