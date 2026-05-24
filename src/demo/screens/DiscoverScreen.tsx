@@ -162,7 +162,7 @@ export const DiscoverScreen = () => {
               <ul className="space-y-2">
                 {textResults.map((m) => (
                   <li key={m.bioguideId}>
-                    <MemberCard member={m} />
+                    <MemberCard member={m} onOpen={setActiveRep} />
                   </li>
                 ))}
               </ul>
