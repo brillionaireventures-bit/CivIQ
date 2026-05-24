@@ -24,7 +24,7 @@ function deriveChamber(officeName: string): "House" | "Senate" | null {
 
 export const DiscoverScreen = () => {
   const [activeRep, setActiveRep] = useState<RepIQRep | null>(null);
-  const { setSelectedRepId, setTab, registerScrollContainer } = useDemo();
+  const { registerScrollContainer } = useDemo();
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => registerScrollContainer("discover", scrollRef), [registerScrollContainer]);
   const [q, setQ] = useState("");
