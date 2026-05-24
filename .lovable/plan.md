@@ -1,109 +1,94 @@
-# Fix 8 issues on the Votes screen
+# RepIQ modal overhaul
 
-Scope: `src/demo/screens/TrackScreen.tsx`, `src/demo/components/MyRepsPanel.tsx`, `src/components/votes/ReactionBar.tsx`, plus new helper components. One small DB migration for tracked scheduled votes. No external links. No new colors — reuse `--gold`, `--secondary` (blue), `--accent`, `--destructive`.
+Rebuild the RepIQ modal into a tabbed in-app panel (Overview / Votes / Contact) wired to real APIs, with consistent party/chamber labels and an in-app browser for external links. No new colors — reuse existing tokens plus the three party hexes already defined.
 
----
+## 1. Shared helpers in `src/data/civiq.ts`
 
-## 1. "All representatives" arrow returns to list
+Add and export:
+- `normalizeParty(raw: string): "D"|"R"|"I"` — checks for "democrat"/"republican" substrings, default `"I"`.
+- `partyLabel = { D:"Democrat", R:"Republican", I:"Independent" }`
+- `partyHex   = { D:"#1D6FE8", R:"#E84040", I:"#F0A500" }`
+- `chamberLabel(t: string)` — returns `"Senator"` if input is `"Senator"`/`"Senate"`, else `"Representative"`.
 
-In `RollCallVotesPanel` the back arrow already calls `setSelectedRepId(null)` but `rep` falls back to `getRep("r1")` (Nikema), so the list never shows. Fix:
+Refactor every component that currently renders raw `party`/`chamber`/`memberType` strings (RepIQModal, MyRepsPanel, MembersPanel, RepVotingPattern, PoliticianDetail, Politicians page) to use these helpers. Party badge = pill with `backgroundColor: partyHex[party]` + white text — same pattern already in RepIQModal, just unified.
 
-- When `selectedRepId === null`, render a `RollCallFeed` view (list of recent bills/votes from `votes_live` + demo `bills`), not the rep profile.
-- Rep profile (current detail UI) only renders when `selectedRepId` is set.
-- Tapping a vote card or rep chip in the feed sets `selectedRepId` and shows the profile with the back arrow.
+## 2. New services
 
-## 2. Votes tab default = Roll-Call feed
+**`src/services/congressService.ts`** (new)
+- `getMember(bioguideId)` → `GET /v3/member/{bioguide}` via existing `congress-api` edge function.
+- `getMemberVotes(bioguideId)` → `GET /v3/member/{bioguide}/votes`.
+- `getBillTitle(congress, type, number)` → resolves missing bill titles.
+- Returns typed `{ bipartisanScore, committees: [{name, role}], sponsoredBills: [...] }`.
 
-- Initial state: `selectedRepId = null` → shows the new `RollCallFeed`, not Nikema's profile.
-- Remove the `?? getRep("r1")` fallback in `RollCallVotesPanel`.
+**`src/services/fecService.ts`** (new) — wraps existing `openfec-api` edge function: `searchCandidate(name, state, office) → candidateId`, then `getTotals(candidateId)` → `{ receipts, disbursements, topCategory }`.
 
-## 3. "My Reps" tab wired to ZIP
+**`src/services/censusService.ts`** (new) — wraps existing `census-api` edge function: `getDistrictStats(stateFips, district)` → `{ population, medianIncome, unemploymentRate }`. Senators omit `district`.
 
-In `MyRepsPanel`:
+All services return `null` on failure (never throw to UI) so we can fall back to demo data.
 
-- On mount, read `localStorage["civiq:my-reps-zip"]`.
-  - If present → prefill `q`, auto-fetch via existing `fetchRepresentativesByZip` flow.
-  - If absent → render a centered empty state with a single ZIP input + "Find my reps" button (no demo `representatives` list, no `textResults`, no Atlanta hint). Copy: *"Enter your ZIP code to see the federal reps for your district."*
-- On successful ZIP fetch, persist ZIP to `localStorage`.
-- "Change ZIP" link appears above the results to reset.
-- Keep `RepIQModal` integration unchanged.
+## 3. RepIQ modal rewrite (`src/components/RepIQModal.tsx`)
 
-## 4. Related News — fetch from `news_articles` by category
-
-Replace the `LiveNewsList` placeholder under each vote with a `RelatedNewsForBill` component:
-
-- Query: `news_articles` where `tags && ARRAY[bill.category]` OR `category ilike bill.category`, ordered by `published_at desc`, limit 3.
-- Render 2–3 compact cards (thumbnail + headline + source + timeAgo). Tap → in-app modal (reuse `LocalNewsArticleModal`).
-- Empty fallback: hide the section entirely (no "no news" text).
-
-## 5. Reaction bar — show all 5 reactions
-
-In `ReactionBar.tsx`:
-
-- Container: `flex flex-nowrap justify-between gap-1` (no scroll, fits on phone width).
-- Shrink each pill: `px-1.5 py-1`, icon `text-sm`, label `text-[9px]`, count `text-[9px]`.
-- Wrap in `min-w-0 flex-1` so each cell shares width evenly.
-- Verify with the 390-px preview width.
-
-## 6. Bipartisan score = animated SVG arc gauge, live
-
-Replace the linear `<div>` bar in `RollCallVotesPanel` with new `<BipartisanGauge value={score} />`:
-
-- SVG semicircle (180°) using `stroke-dasharray` animation on mount (`transition: stroke-dashoffset 800ms ease-out`).
-- Color rule: `score < 50` → `hsl(var(--gold))`; `score >= 50` → `hsl(var(--secondary))` (blue token already in palette).
-- Center label: large numeric score / 100.
-- Live update: subscribe to `votes_live` via Supabase realtime channel for the current rep's `bioguide_id`; on new row, recompute and re-animate the score (simple party-agreement heuristic over last N rows). Reuse existing `useRealtimeFeed` pattern.
-
-## 7. Scheduled vote arrows + Track button
-
-New `ScheduledVotesCarousel` inside the Roll-Call feed:
-
-- Source: pull next ~10 upcoming bills from existing `congress-api` edge function (`bills` endpoint, filter by future date) — fall back to demo `bills` with `status: "Pending"`.
-- Layout: horizontally paginated cards with left/right chevron buttons that scroll one card at a time (no auto-advance).
-- Each card: bill number, title, scheduled date, "Track" button.
-- Tapping **Track**:
-  - If signed-out → toast "Sign in to track votes".
-  - If signed-in → insert into new `tracked_votes` table; toast `"Tracking {bill.number}"` (sonner). Button flips to "Tracking" (filled).
-
-### DB migration (separate `supabase--migration` call after plan approval)
-
+Structure:
 ```
-tracked_votes (user_id uuid, bill_id text, scheduled_date timestamptz, created_at timestamptz)
-PK (user_id, bill_id); RLS: user_id = auth.uid() for select/insert/delete.
+Header (sticky)
+  ← back  ·  photo · name · [party pill] [chamber pill] · State-District
+  X close
+[ Overview | Votes | Contact ]   ← segmented tabs
+Scrollable body
 ```
 
-## 8. New "Members" tab — all 535 with filters
+Header uses `partyLabel[normalizeParty(...)]` and `chamberLabel(...)`. Back arrow + X both call `onClose` — no `navigate()` away.
 
-Add a third segment to the top toggle: **[Roll-Call Votes] [My Reps] [Members]**.
+### Tab 1 — Overview
+New sub-components under `src/components/repiq/`:
+- `BipartisanArcGauge.tsx` — animated SVG semicircle + needle, color = `partyHex.I` (#F0A500) when score<50, `partyHex.D` (#1D6FE8) when ≥50. Uses `useQuery` against `congressService.getMember` with `refetchInterval: 60000`.
+- `DistrictMap.tsx` — reuses `mapbox-static` edge function. Zoom 7 for Senators, 10 for House; overlays district GeoJSON from `src/data/stateGeo.ts` where available.
+- `DistrictStats.tsx` — population / median income / unemployment from censusService.
+- `CommitteesList.tsx` — list with role badge (Chair / Ranking / Member).
+- `CampaignFinanceCard.tsx` — Raised / Spent / Top category from fecService.
 
-`MembersPanel.tsx`:
+Each sub-section renders its own skeleton (`animate-pulse` divs) while loading and silently hides on error after falling back to demo data when available. Never render raw error text.
 
-- Load full roster via existing `fetchAllMembers()` (currently capped — bump limit param to 535 if needed; verify edge function pagination).
-- Filter chips row (multi-select, persisted in component state):
-  - **Party** (D / R / I)
-  - **State** (dropdown of 50 + DC)
-  - **Chamber** (House / Senate)
-  - **Score** (bipartisan, slider 0–100; demo reps only have score → for API members, hide chip until score available, otherwise sort by name)
-  - **My State** (uses ZIP from item 3's localStorage → resolved state abbr; disabled if no ZIP saved)
-- Virtualized list (simple windowing with `react-window` already in deps? if not, plain `slice` paginated 60 at a time with "Load more").
-- Tap row → slide-in profile panel (CSS transform, 280ms) showing `RepIQModal` content inline (reuse component, full-screen variant). Back chevron in the slide-in returns to the list — no route change.
+### Tab 2 — Votes
+- `FloorVotesList` — `congressService.getMemberVotes`. Each item uses existing `VerdictCardV2`-style card + `ReactionBar` + track toggle. Yea = `text-success`, Nay = `text-destructive`, Abstain = `text-muted-foreground`.
+- `SponsoredBillsList` — for each sponsored bill, if `title` missing call `getBillTitle`; show skeleton until resolved; if still empty after resolve, drop the item. Never render "Untitled bill".
 
----
+### Tab 3 — Contact
+- Call → `<a href="tel:...">` (native dialer, allowed).
+- Email → `<a href="mailto:...">`.
+- Website + X → open `InAppBrowserSheet` (new component, slide-up bottom sheet stacked on top of modal, contains an `<iframe>` + own close button). Never `window.open` / `target="_blank"`.
+- `PromiseCheck` — reuse existing `src/components/votes/PromiseCheck.tsx` styling, listing rep commitments vs. voting record.
+- "X people in this district are affected" line uses Census population from Overview's cached query.
+
+## 4. In-app frame guarantee
+
+- Audit and remove every `window.open`, `target="_blank"`, and external `href` in RepIQ-related components.
+- `handleViewProfile` no longer navigates away — replaced by tabs inside the modal. Existing entry points (MyRepsPanel, MembersPanel, etc.) keep opening RepIQModal as a portal.
+- `InAppBrowserSheet` provides ← Back / X Close; ESC closes the sheet first, then modal.
+
+## 5. Data priority & error handling
+
+Per section: Congress.gov → OpenFEC → Census → Mapbox → demo fallback in `src/data/civiq.ts`. Each fetch wrapped in `useQuery` with `retry: 1` and shown as skeleton while pending. Failures swallow into the fallback path.
 
 ## Files
 
-**Edit**
-- `src/demo/screens/TrackScreen.tsx` — segment toggle gets 3rd option; `RollCallVotesPanel` split into `RollCallFeed` (default) + `RepDetailPanel`; remove Nikema fallback; mount `ScheduledVotesCarousel`; swap `LiveNewsList` for `RelatedNewsForBill`; swap bipartisan bar for `<BipartisanGauge>`.
-- `src/demo/components/MyRepsPanel.tsx` — ZIP-first empty state, localStorage persistence, remove demo list when no ZIP.
-- `src/components/votes/ReactionBar.tsx` — no-scroll 5-up layout, smaller pills.
+**New**
+- `src/services/congressService.ts`
+- `src/services/fecService.ts`
+- `src/services/censusService.ts`
+- `src/components/repiq/BipartisanArcGauge.tsx`
+- `src/components/repiq/DistrictMap.tsx`
+- `src/components/repiq/DistrictStats.tsx`
+- `src/components/repiq/CommitteesList.tsx`
+- `src/components/repiq/CampaignFinanceCard.tsx`
+- `src/components/repiq/FloorVotesList.tsx`
+- `src/components/repiq/SponsoredBillsList.tsx`
+- `src/components/repiq/ContactTab.tsx`
+- `src/components/repiq/InAppBrowserSheet.tsx`
 
-**Create**
-- `src/components/votes/BipartisanGauge.tsx` — animated SVG arc + realtime subscription.
-- `src/components/votes/RelatedNewsForBill.tsx` — Supabase query by tag/category.
-- `src/components/votes/ScheduledVotesCarousel.tsx` — paginated cards + Track button.
-- `src/demo/components/MembersPanel.tsx` — list, filter chips, slide-in profile.
+**Edited**
+- `src/data/civiq.ts` — add `normalizeParty`, `partyLabel`, `partyHex`, `chamberLabel`.
+- `src/components/RepIQModal.tsx` — tabbed shell, remove navigate-away.
+- `src/demo/components/MyRepsPanel.tsx`, `src/demo/components/MembersPanel.tsx`, `src/components/votes/RepVotingPattern.tsx`, `src/pages/Politicians.tsx`, `src/pages/PoliticianDetail.tsx` — swap raw party/chamber renders for helpers.
 
-**Out of scope**
-- TabBar (still 5 tabs; Members is a sub-section of Votes per request).
-- Auth flow (assume current session; show toast if signed-out).
-- No new colors; use existing tokens only.
+No new colors, no new design tokens, no external link escapes.
