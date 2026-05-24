@@ -97,7 +97,7 @@ const RollCallVotesPanel = () => {
     <>
 
       {/* Header */}
-      <header className="px-5 pt-12 pb-3">
+      <header className="px-5 pt-2 pb-3">
         <div className="mb-2 flex items-center justify-between">
           <button
             onClick={() => setSelectedRepId(null)}
