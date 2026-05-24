@@ -247,9 +247,20 @@ export default function Politicians() {
               const color = PARTY_HEX[p];
               return (
                 <li key={m.bioguideId}>
-                  <Link
-                    to={`/politicians/${m.bioguideId}`}
-                    className="group flex h-full items-stretch overflow-hidden rounded-xl border border-border/60 bg-card transition hover:border-accent/60 hover:shadow-soft"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveRep({
+                        name: m.name,
+                        photo: m.depiction?.imageUrl ?? null,
+                        party: m.partyName ?? p,
+                        state: m.state,
+                        district: m.district ?? null,
+                        chamber: c,
+                        bioguideId: m.bioguideId,
+                      })
+                    }
+                    className="group flex h-full w-full items-stretch overflow-hidden rounded-xl border border-border/60 bg-card text-left transition hover:border-accent/60 hover:shadow-soft"
                   >
                     <span
                       aria-hidden
@@ -274,7 +285,7 @@ export default function Politicians() {
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <span
-                            className="rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white"
+                            className="rounded-full px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground"
                             style={{ backgroundColor: color }}
                           >
                             {partyLabel[p]}
@@ -290,13 +301,14 @@ export default function Politicians() {
                       </div>
                       <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground" />
                     </div>
-                  </Link>
+                  </button>
                 </li>
               );
             })}
           </ul>
         )}
       </div>
+      <RepIQModal open={!!activeRep} rep={activeRep} onClose={() => setActiveRep(null)} />
     </div>
   );
 }
