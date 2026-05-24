@@ -146,7 +146,7 @@ export const MyRepsPanel = () => {
                     key={r!.id}
                     type="button"
                     onClick={() =>
-                      setActiveRep({
+                      openRepIQ({
                         name: r!.name,
                         photo: r!.photo,
                         party: r!.party,
@@ -175,7 +175,6 @@ export const MyRepsPanel = () => {
             </section>
           )}
         </div>
-        <RepIQModal open={!!activeRep} rep={activeRep} onClose={() => setActiveRep(null)} />
       </div>
     );
   }
@@ -214,7 +213,7 @@ export const MyRepsPanel = () => {
           <ul className="space-y-2 px-2">
             {reps.map(({ office, official }) => (
               <li key={`${office.divisionId}-${official.name}`}>
-                <RepCard official={official} office={office} onOpen={setActiveRep} />
+                <RepCard official={official} office={office} onOpen={openRepIQ} />
               </li>
             ))}
           </ul>
@@ -231,7 +230,7 @@ export const MyRepsPanel = () => {
                   key={r!.id}
                   type="button"
                   onClick={() =>
-                    setActiveRep({
+                    openRepIQ({
                       name: r!.name,
                       photo: r!.photo,
                       party: r!.party,
@@ -261,7 +260,7 @@ export const MyRepsPanel = () => {
         )}
       </div>
 
-      <RepIQModal open={!!activeRep} rep={activeRep} onClose={() => setActiveRep(null)} />
+      
     </div>
   );
 };
