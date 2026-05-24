@@ -9,13 +9,19 @@ interface Props {
 }
 
 export const VoteCard = ({ vote, bill, rep }: Props) => {
-  const { setSelectedRepId, setTab } = useDemo();
+  const { openRepIQ } = useDemo();
   const isYea = vote.position === "Yea";
   const isNay = vote.position === "Nay";
-  const open = () => {
-    setSelectedRepId(rep.id);
-    setTab("discover");
-  };
+  const open = () =>
+    openRepIQ({
+      name: rep.name,
+      photo: rep.photo,
+      party: rep.party,
+      chamber: rep.chamber,
+      state: rep.state,
+      district: rep.district,
+      demoRepId: rep.id,
+    });
   return (
     <button
       onClick={open}
