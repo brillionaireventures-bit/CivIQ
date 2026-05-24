@@ -11,6 +11,8 @@ import {
   type RepLookupResult,
   type CivicOfficial,
   type CivicOffice,
+  partyCode,
+  PARTY_HEX,
 } from "@/data/apiConfig";
 
 const LEVEL_LABEL: Record<keyof RepGroup, string> = {
@@ -35,12 +37,7 @@ const addressSchema = z.object({
 
 const zipSchema = z.string().regex(/^\d{5}$/, "ZIP must be 5 digits");
 
-function partyHex(party?: string): string {
-  const p = (party ?? "").toLowerCase();
-  if (p.startsWith("democrat")) return "#1D6FE8";
-  if (p.startsWith("republican")) return "#E84040";
-  return "#F0A500";
-}
+const partyLabelFull = { D: "Democrat", R: "Republican", I: "Independent" } as const;
 
 type Mode = "address" | "zip";
 
