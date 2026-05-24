@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { ArrowLeft, Bell, Phone, Globe, Mail, Twitter, Check, Instagram, Facebook, Youtube, Building2, MapPin } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Bell, Phone, Globe, Mail, Twitter, Check } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import {
   getRep,
@@ -18,10 +18,62 @@ import { useRealtimeFeed } from "@/hooks/useRealtimeFeed";
 import { NewContentBanner } from "@/components/live/NewContentBanner";
 import { LiveIndicator } from "@/components/live/LiveIndicator";
 import { LiveNewsList } from "@/components/news/LiveNewsList";
+import { MyRepsPanel } from "../components/MyRepsPanel";
+
+type Section = "votes" | "reps";
+const SECTION_KEY = "civiq:votes-tab-section";
 
 interface LiveVote { id: string; created_at: string; [k: string]: any }
 
+
 export const TrackScreen = () => {
+  const [section, setSection] = useState<Section>(() => {
+    try {
+      const saved = localStorage.getItem(SECTION_KEY);
+      if (saved === "votes" || saved === "reps") return saved;
+    } catch {}
+    return "votes";
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SECTION_KEY, section);
+    } catch {}
+  }, [section]);
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="px-5 pt-12 pb-2">
+        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          Votes
+        </p>
+        <div className="mt-2 inline-flex gap-1 rounded-full border border-border/60 bg-card p-1 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setSection("votes")}
+            className={`rounded-full px-3 py-1 font-semibold transition ${
+              section === "votes" ? "bg-foreground text-background" : "text-muted-foreground"
+            }`}
+          >
+            Roll-Call Votes
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection("reps")}
+            className={`rounded-full px-3 py-1 font-semibold transition ${
+              section === "reps" ? "bg-foreground text-background" : "text-muted-foreground"
+            }`}
+          >
+            My Reps
+          </button>
+        </div>
+      </div>
+      {section === "votes" ? <RollCallVotesPanel /> : <MyRepsPanel />}
+    </div>
+  );
+};
+
+const RollCallVotesPanel = () => {
   const { selectedRepId, setSelectedRepId, trackedRepIds, toggleTrack, registerScrollContainer } = useDemo();
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => registerScrollContainer("track", scrollRef), [registerScrollContainer]);
@@ -42,9 +94,10 @@ export const TrackScreen = () => {
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <>
+
       {/* Header */}
-      <header className="px-5 pt-12 pb-3">
+      <header className="px-5 pt-2 pb-3">
         <div className="mb-2 flex items-center justify-between">
           <button
             onClick={() => setSelectedRepId(null)}
@@ -201,7 +254,7 @@ export const TrackScreen = () => {
           </div>
         </section>
       </div>
-    </div>
+    </>
   );
 };
 

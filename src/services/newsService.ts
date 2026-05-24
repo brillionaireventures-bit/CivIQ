@@ -49,3 +49,34 @@ export function timeAgo(iso: string): string {
   if (diff < 86400) return `${Math.round(diff / 3600)} hours ago`;
   return `${Math.round(diff / 86400)} days ago`;
 }
+
+export type LocalNewsResult =
+  | { status: "ok"; articles: NewsApiArticle[]; place: { city: string; state: string } }
+  | { status: "invalid_zip" }
+  | { status: "empty"; place: { city: string; state: string } };
+
+export async function getLocalNewsByZip(zip: string): Promise<LocalNewsResult> {
+  if (!/^\d{5}$/.test(zip)) return { status: "invalid_zip" };
+  let city = "";
+  let state = "";
+  try {
+    const res = await fetch(`https://api.zippopotam.us/us/${zip}`);
+    if (!res.ok) return { status: "invalid_zip" };
+    const data = await res.json();
+    const place = data?.places?.[0];
+    city = place?.["place name"] ?? "";
+    state = place?.["state abbreviation"] ?? "";
+    if (!city || !state) return { status: "invalid_zip" };
+  } catch {
+    return { status: "invalid_zip" };
+  }
+  try {
+    const articles = await call({
+      q: `${city} ${state} local government politics community`,
+    });
+    if (!articles.length) return { status: "empty", place: { city, state } };
+    return { status: "ok", articles, place: { city, state } };
+  } catch {
+    return { status: "empty", place: { city, state } };
+  }
+}
