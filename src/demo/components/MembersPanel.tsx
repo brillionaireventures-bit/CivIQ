@@ -6,7 +6,7 @@ import {
   PARTY_HEX,
   type CongressMember,
 } from "@/data/apiConfig";
-import { RepIQModal, type RepIQRep } from "@/components/RepIQModal";
+import { useDemo } from "../DemoContext";
 
 const partyLabel = { D: "Democrat", R: "Republican", I: "Independent" } as const;
 const ZIP_KEY = "civiq:my-reps-zip";
@@ -20,6 +20,7 @@ function memberChamber(m: CongressMember): "House" | "Senate" {
 }
 
 export const MembersPanel = () => {
+  const { openRepIQ } = useDemo();
   const [members, setMembers] = useState<CongressMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [party, setParty] = useState<PartyFilter>("all");
@@ -27,7 +28,6 @@ export const MembersPanel = () => {
   const [stateAbbr, setStateAbbr] = useState<string>("all");
   const [scoreMin, setScoreMin] = useState(0);
   const [myState, setMyState] = useState<string | null>(null);
-  const [active, setActive] = useState<RepIQRep | null>(null);
   const [visible, setVisible] = useState(60);
 
   useEffect(() => {
@@ -181,7 +181,7 @@ export const MembersPanel = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        setActive({
+                        openRepIQ({
                           name: m.name,
                           photo: m.depiction?.imageUrl ?? null,
                           party: m.partyName ?? p,
@@ -240,7 +240,6 @@ export const MembersPanel = () => {
         )}
       </div>
 
-      <RepIQModal open={!!active} rep={active} onClose={() => setActive(null)} />
     </div>
   );
 };
