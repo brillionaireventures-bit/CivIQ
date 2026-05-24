@@ -399,7 +399,7 @@ const MiniRepCard = ({
           />
         ) : (
           <div
-            className="grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white"
+            className="grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-primary-foreground"
             style={{ backgroundColor: color }}
           >
             {official.name?.[0] ?? "?"}
