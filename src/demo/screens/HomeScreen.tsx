@@ -297,6 +297,7 @@ const FindMyRepsBlock = () => {
   const [zip, setZip] = useState("");
   const [loading, setLoading] = useState(false);
   const [reps, setReps] = useState<RepGroup | null>(null);
+  const [activeRep, setActiveRep] = useState<RepIQRep | null>(null);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
