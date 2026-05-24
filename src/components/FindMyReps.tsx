@@ -261,6 +261,8 @@ export function FindMyReps() {
           })}
         </div>
       )}
+
+      <RepIQModal open={!!activeRep} rep={activeRep} onClose={() => setActiveRep(null)} />
     </div>
   );
 }
