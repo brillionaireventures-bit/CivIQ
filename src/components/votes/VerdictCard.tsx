@@ -154,7 +154,7 @@ export const VerdictCard = ({ vote, bill, rep }: Props) => {
       {/* Actions */}
       <div className="mt-3 grid grid-cols-3 gap-2">
         <ActionBtn icon={Users} label="See Who Voted" onClick={openRep} />
-        <ActionBtn icon={Share2} label="Share" onClick={(e) => { e.stopPropagation(); share(); }} />
+        <ActionBtn icon={Share2} label="Share" onClick={share} />
         <ActionBtn
           icon={Bell}
           label={tracked ? "Tracking" : "Track"}
