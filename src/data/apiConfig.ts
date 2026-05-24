@@ -207,7 +207,7 @@ export function partyCode(partyName?: string): "D" | "R" | "I" {
 export const PARTY_HEX: Record<"D" | "R" | "I", string> = {
   D: "hsl(var(--democrat))",
   R: "hsl(var(--republican))",
-  I: "hsl(var(--independent))",
+  I: "hsl(var(--accent))",
 };
 
 export function deriveChamber(member: Pick<CongressMember, "terms">): "Senate" | "House" {
