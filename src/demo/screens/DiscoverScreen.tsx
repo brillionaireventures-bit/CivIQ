@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, MapPin, ChevronRight, Loader2 } from "lucide-react";
-import { Link } from "react-router-dom";
 import { useDemo } from "../DemoContext";
-import { partyBgClass, partyName, representatives } from "@/data/civiq";
+import { partyBgClass, representatives } from "@/data/civiq";
 import {
   fetchAllMembers,
   fetchRepresentativesByZip,
@@ -12,8 +11,16 @@ import {
   type CivicOfficial,
   type CivicOffice,
 } from "@/data/apiConfig";
+import { RepIQModal, type RepIQRep } from "@/components/RepIQModal";
 
 const partyLabelFull = { D: "Democrat", R: "Republican", I: "Independent" } as const;
+
+function deriveChamber(officeName: string): "House" | "Senate" | null {
+  const n = officeName.toLowerCase();
+  if (n.includes("senate") || n.includes("senator")) return "Senate";
+  if (n.includes("house") || n.includes("representative")) return "House";
+  return null;
+}
 
 export const DiscoverScreen = () => {
   const { setSelectedRepId, setTab, registerScrollContainer } = useDemo();
