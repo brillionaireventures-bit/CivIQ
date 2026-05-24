@@ -14,6 +14,7 @@ import { SwipeNavigator } from "@/components/SwipeNavigator";
 import { EdgeArrow } from "@/components/EdgeArrow";
 import { SwipeHint } from "@/components/SwipeHint";
 import { FeedProvider } from "@/feed/FeedContext";
+import { RepIQModal } from "@/components/RepIQModal";
 import { cn } from "@/lib/utils";
 
 const TAB_ORDER: DemoTab[] = ["home", "feed", "discover", "track", "library"];
