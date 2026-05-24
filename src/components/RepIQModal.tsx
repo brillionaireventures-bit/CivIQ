@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { X, Check, Heart, ArrowRight, BarChart3 } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useDemo } from "@/demo/DemoContext";
+import { DemoContext } from "@/demo/DemoContext";
 import {
   getRep,
   getVotesForRep,
