@@ -344,7 +344,8 @@ function RepCard({
   official: CivicOfficial;
   onOpen: (r: RepIQRep) => void;
 }) {
-  const color = partyHex(official.party);
+  const p = partyCode(official.party);
+  const color = PARTY_HEX[p];
   const handleOpen = () =>
     onOpen({
       name: official.name,
@@ -382,9 +383,12 @@ function RepCard({
           <p className="truncate text-sm font-semibold">{official.name}</p>
           <p className="truncate text-[11px] text-muted-foreground">{office.name}</p>
           {official.party && (
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              {official.party}
-            </p>
+            <span
+              className="mt-1 inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground"
+              style={{ backgroundColor: color }}
+            >
+              {partyLabelFull[p]}
+            </span>
           )}
         </div>
       </button>
