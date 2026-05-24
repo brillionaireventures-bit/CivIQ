@@ -54,6 +54,7 @@ export function FindMyReps() {
   const [geoLoading, setGeoLoading] = useState(false);
   const [result, setResult] = useState<RepLookupResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [activeRep, setActiveRep] = useState<RepIQRep | null>(null);
 
   function reset() {
     setResult(null);
