@@ -4,7 +4,7 @@ import { useDemo } from "../DemoContext";
 import { bills, news, partyBgClass, partyName, representatives } from "@/data/civiq";
 
 export const SearchOverlay = ({ onClose }: { onClose: () => void }) => {
-  const { setSelectedRepId, setTab } = useDemo();
+  const { openRepIQ } = useDemo();
   const [q, setQ] = useState("");
 
   useEffect(() => {
@@ -83,8 +83,15 @@ export const SearchOverlay = ({ onClose }: { onClose: () => void }) => {
               <button
                 key={r.id}
                 onClick={() => {
-                  setSelectedRepId(r.id);
-                  setTab("track");
+                  openRepIQ({
+                    name: r.name,
+                    photo: r.photo,
+                    party: r.party,
+                    chamber: r.chamber,
+                    state: r.state,
+                    district: r.district,
+                    demoRepId: r.id,
+                  });
                   onClose();
                 }}
                 className="flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-left"

@@ -3,7 +3,7 @@ import { useDemo } from "../DemoContext";
 import { getRep, guides } from "@/data/civiq";
 
 export const ProfileScreen = () => {
-  const { trackedRepIds, completedGuides, setTab, setSelectedRepId } = useDemo();
+  const { trackedRepIds, completedGuides, openRepIQ } = useDemo();
   const civicScore = Math.min(
     100,
     trackedRepIds.length * 15 + completedGuides.length * 12
@@ -70,10 +70,17 @@ export const ProfileScreen = () => {
                 return (
                   <li key={id}>
                     <button
-                      onClick={() => {
-                        setSelectedRepId(id);
-                        setTab("track");
-                      }}
+                      onClick={() =>
+                        openRepIQ({
+                          name: rep.name,
+                          photo: rep.photo,
+                          party: rep.party,
+                          chamber: rep.chamber,
+                          state: rep.state,
+                          district: rep.district,
+                          demoRepId: rep.id,
+                        })
+                      }
                       className="flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card p-2.5"
                     >
                       <img
