@@ -331,48 +331,66 @@ function PrecisionBanner({
   );
 }
 
-function RepCard({ office, official }: { office: CivicOffice; official: CivicOfficial }) {
+function deriveChamber(officeName: string): "House" | "Senate" | null {
+  const n = officeName.toLowerCase();
+  if (n.includes("senate") || n.includes("senator")) return "Senate";
+  if (n.includes("house") || n.includes("representative")) return "House";
+  return null;
+}
+
+function RepCard({
+  office,
+  official,
+  onOpen,
+}: {
+  office: CivicOffice;
+  official: CivicOfficial;
+  onOpen: (r: RepIQRep) => void;
+}) {
   const color = partyHex(official.party);
+  const handleOpen = () =>
+    onOpen({
+      name: official.name,
+      photo: official.photoUrl ?? null,
+      party: official.party ?? null,
+      bioguideId: official.bioguideId ?? null,
+      officeName: office.name,
+      chamber: deriveChamber(office.name),
+    });
+
   return (
-    <li
-      className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3"
-      style={{ borderLeft: `4px solid ${color}` }}
-    >
-      {official.photoUrl ? (
-        <img
-          src={official.photoUrl}
-          alt={official.name}
-          className="h-12 w-12 rounded-full object-cover ring-1 ring-border"
-          onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
-        />
-      ) : (
-        <div
-          className="flex h-12 w-12 items-center justify-center rounded-full text-sm font-bold text-white"
-          style={{ backgroundColor: color }}
-        >
-          {official.name?.[0] ?? "?"}
-        </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{official.name}</p>
-        <p className="truncate text-[11px] text-muted-foreground">{office.name}</p>
-        {official.party && (
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            {official.party}
-          </p>
+    <li>
+      <button
+        type="button"
+        onClick={handleOpen}
+        className="flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition hover:border-accent/60 hover:shadow-soft"
+        style={{ borderLeft: `4px solid ${color}` }}
+      >
+        {official.photoUrl ? (
+          <img
+            src={official.photoUrl}
+            alt={official.name}
+            className="h-12 w-12 rounded-full object-cover ring-1 ring-border"
+            onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
+          />
+        ) : (
+          <div
+            className="flex h-12 w-12 items-center justify-center rounded-full text-sm font-bold text-white"
+            style={{ backgroundColor: color }}
+          >
+            {official.name?.[0] ?? "?"}
+          </div>
         )}
-      </div>
-      {official.urls?.[0] && (
-        <a
-          href={official.urls[0]}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-muted-foreground hover:text-foreground"
-          aria-label="Official website"
-        >
-          <ExternalLink className="h-4 w-4" />
-        </a>
-      )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{official.name}</p>
+          <p className="truncate text-[11px] text-muted-foreground">{office.name}</p>
+          {official.party && (
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              {official.party}
+            </p>
+          )}
+        </div>
+      </button>
     </li>
   );
 }
