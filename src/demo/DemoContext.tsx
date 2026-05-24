@@ -1,6 +1,21 @@
 import { createContext, ReactNode, RefObject, useCallback, useContext, useMemo, useRef, useState } from "react";
+import type { RepIQRep } from "@/components/RepIQModal";
 
 export type DemoTab = "home" | "feed" | "discover" | "track" | "library";
+
+/**
+ * Components that should NOT trigger the global RepIQ modal even when their
+ * tap originates from within a politician card. Any new feature that needs to
+ * opt out of RepIQ navigation simply adds its id to this array — no other
+ * code changes required.
+ */
+export const REPIQ_EXCEPTIONS: string[] = [
+  "reaction-bar",
+  "track-button",
+  "share-button",
+  "follow-button",
+  // new features add here
+];
 
 export interface DemoState {
   tab: DemoTab;
@@ -19,6 +34,10 @@ export interface DemoState {
   setComposeOpen: (b: boolean) => void;
   registerScrollContainer: (tab: DemoTab, ref: RefObject<HTMLElement>) => void;
   scrollActiveToTop: () => void;
+  /** Global RepIQ modal state. */
+  activeRep: RepIQRep | null;
+  openRepIQ: (rep: RepIQRep, opts?: { sourceId?: string }) => void;
+  closeRepIQ: () => void;
 }
 
 export const DemoContext = createContext<DemoState | null>(null);
@@ -32,6 +51,7 @@ export const DemoProvider = ({ children }: { children: ReactNode }) => {
   const [completedGuides, setCompletedGuides] = useState<string[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
+  const [activeRep, setActiveRep] = useState<RepIQRep | null>(null);
 
   const scrollRefs = useRef<Partial<Record<DemoTab, RefObject<HTMLElement>>>>({});
 
@@ -46,6 +66,15 @@ export const DemoProvider = ({ children }: { children: ReactNode }) => {
     const ref = scrollRefs.current[tab];
     ref?.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, [tab]);
+
+  const openRepIQ = useCallback(
+    (rep: RepIQRep, opts?: { sourceId?: string }) => {
+      if (opts?.sourceId && REPIQ_EXCEPTIONS.includes(opts.sourceId)) return;
+      setActiveRep(rep);
+    },
+    [],
+  );
+  const closeRepIQ = useCallback(() => setActiveRep(null), []);
 
   const value = useMemo<DemoState>(
     () => ({
@@ -69,8 +98,11 @@ export const DemoProvider = ({ children }: { children: ReactNode }) => {
       setComposeOpen,
       registerScrollContainer,
       scrollActiveToTop,
+      activeRep,
+      openRepIQ,
+      closeRepIQ,
     }),
-    [tab, selectedRepId, trackedRepIds, selectedGuideId, completedGuides, profileOpen, composeOpen, registerScrollContainer, scrollActiveToTop]
+    [tab, selectedRepId, trackedRepIds, selectedGuideId, completedGuides, profileOpen, composeOpen, registerScrollContainer, scrollActiveToTop, activeRep, openRepIQ, closeRepIQ]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

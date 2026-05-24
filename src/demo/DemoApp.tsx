@@ -14,12 +14,13 @@ import { SwipeNavigator } from "@/components/SwipeNavigator";
 import { EdgeArrow } from "@/components/EdgeArrow";
 import { SwipeHint } from "@/components/SwipeHint";
 import { FeedProvider } from "@/feed/FeedContext";
+import { RepIQModal } from "@/components/RepIQModal";
 import { cn } from "@/lib/utils";
 
 const TAB_ORDER: DemoTab[] = ["home", "feed", "discover", "track", "library"];
 
 const ScreenSwitcher = () => {
-  const { tab, setTab } = useDemo();
+  const { tab, setTab, activeRep, closeRepIQ } = useDemo();
   const prevTab = useRef<DemoTab>(tab);
   const [anim, setAnim] = useState<"in-right" | "in-left" | null>(null);
 
@@ -71,6 +72,8 @@ const ScreenSwitcher = () => {
       <ComposeFAB />
       <ComposeSheet />
       <ProfilePanel />
+      <RepIQModal open={!!activeRep} rep={activeRep} onClose={closeRepIQ} />
+
 
       <style>{`
         @keyframes slideInRight {

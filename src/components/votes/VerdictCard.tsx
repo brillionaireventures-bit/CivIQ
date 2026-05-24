@@ -29,7 +29,7 @@ function relativeTime(dateStr: string): string {
 }
 
 export const VerdictCard = ({ vote, bill, rep }: Props) => {
-  const { setSelectedRepId, setTab, trackedRepIds, toggleTrack } = useDemo();
+  const { trackedRepIds, toggleTrack, openRepIQ } = useDemo();
   const tally = tallies[bill.id];
   const [animated, setAnimated] = useState(false);
 
@@ -49,10 +49,16 @@ export const VerdictCard = ({ vote, bill, rep }: Props) => {
       ? { label: "FAILED", icon: "✗", cls: "bg-destructive/15 text-destructive border-destructive/30" }
       : { label: "PENDING", icon: "⏳", cls: "bg-accent/15 text-accent-foreground border-accent/30" };
 
-  const openRep = () => {
-    setSelectedRepId(rep.id);
-    setTab("track");
-  };
+  const openRep = () =>
+    openRepIQ({
+      name: rep.name,
+      photo: rep.photo,
+      party: rep.party,
+      chamber: rep.chamber,
+      state: rep.state,
+      district: rep.district,
+      demoRepId: rep.id,
+    });
 
   const share = async () => {
     const text = `${rep.name} voted ${vote.position} on ${bill.title} (${bill.number}).`;
@@ -121,7 +127,11 @@ export const VerdictCard = ({ vote, bill, rep }: Props) => {
         <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Your rep voted
         </p>
-        <div className="mt-1.5 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={openRep}
+          className="mt-1.5 flex w-full items-center gap-2 rounded-lg text-left transition hover:opacity-90"
+        >
           <img
             src={rep.photo}
             alt={rep.name}
@@ -138,7 +148,7 @@ export const VerdictCard = ({ vote, bill, rep }: Props) => {
             {vote.position === "Yea" ? "✓ " : vote.position === "Nay" ? "✗ " : ""}
             {vote.position.toUpperCase()}
           </span>
-        </div>
+        </button>
       </div>
 
       {/* Actions */}

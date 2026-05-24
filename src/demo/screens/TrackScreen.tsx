@@ -91,7 +91,7 @@ const RollCallSection = () => {
 
 /* ---------------- Default feed ---------------- */
 const RollCallFeed = () => {
-  const { setSelectedRepId, registerScrollContainer } = useDemo();
+  const { setSelectedRepId, openRepIQ, registerScrollContainer } = useDemo();
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => registerScrollContainer("track", scrollRef), [registerScrollContainer]);
 
@@ -188,7 +188,17 @@ const RollCallFeed = () => {
             {representatives.map((r) => (
               <button
                 key={r.id}
-                onClick={() => setSelectedRepId(r.id)}
+                onClick={() =>
+                  openRepIQ({
+                    name: r.name,
+                    photo: r.photo,
+                    party: r.party,
+                    chamber: r.chamber,
+                    state: r.state,
+                    district: r.district,
+                    demoRepId: r.id,
+                  })
+                }
                 className="flex shrink-0 flex-col items-center gap-1 rounded-xl bg-muted/40 p-2 text-center w-20"
               >
                 <img
