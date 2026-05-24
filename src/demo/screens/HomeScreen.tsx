@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, MapPin, Loader2 } from "lucide-react";
-import { RepIQModal, type RepIQRep } from "@/components/RepIQModal";
+import type { RepIQRep } from "@/components/RepIQModal";
 
 function deriveChamber(officeName: string): "House" | "Senate" | null {
   const n = officeName.toLowerCase();
@@ -294,10 +294,10 @@ function partyHex(party?: string): string {
 }
 
 const FindMyRepsBlock = () => {
+  const { openRepIQ } = useDemo();
   const [zip, setZip] = useState("");
   const [loading, setLoading] = useState(false);
   const [reps, setReps] = useState<RepGroup | null>(null);
-  const [activeRep, setActiveRep] = useState<RepIQRep | null>(null);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -352,7 +352,7 @@ const FindMyRepsBlock = () => {
                       key={`${level}-${i}`}
                       office={r.office}
                       official={r.official}
-                      onOpen={setActiveRep}
+                      onOpen={openRepIQ}
                     />
                   ))}
                 </ul>
@@ -361,8 +361,6 @@ const FindMyRepsBlock = () => {
           })}
         </div>
       )}
-
-      <RepIQModal open={!!activeRep} rep={activeRep} onClose={() => setActiveRep(null)} />
     </div>
   );
 };
