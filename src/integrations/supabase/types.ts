@@ -125,6 +125,143 @@ export type Database = {
         }
         Relationships: []
       }
+      quiz_questions: {
+        Row: {
+          correct_answer: string | null
+          difficulty: string | null
+          explanation: string | null
+          id: string
+          option_a: string
+          option_b: string
+          option_c: string
+          option_d: string
+          order_index: number | null
+          points: number | null
+          question_text: string
+          quiz_id: string | null
+          source_url: string | null
+        }
+        Insert: {
+          correct_answer?: string | null
+          difficulty?: string | null
+          explanation?: string | null
+          id?: string
+          option_a: string
+          option_b: string
+          option_c: string
+          option_d: string
+          order_index?: number | null
+          points?: number | null
+          question_text: string
+          quiz_id?: string | null
+          source_url?: string | null
+        }
+        Update: {
+          correct_answer?: string | null
+          difficulty?: string | null
+          explanation?: string | null
+          id?: string
+          option_a?: string
+          option_b?: string
+          option_c?: string
+          option_d?: string
+          order_index?: number | null
+          points?: number | null
+          question_text?: string
+          quiz_id?: string | null
+          source_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_questions_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "quizzes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quiz_streaks: {
+        Row: {
+          current_streak: number | null
+          id: string
+          last_quiz_date: string | null
+          longest_streak: number | null
+          total_points_from_quizzes: number | null
+          total_quizzes_completed: number | null
+          user_id: string
+        }
+        Insert: {
+          current_streak?: number | null
+          id?: string
+          last_quiz_date?: string | null
+          longest_streak?: number | null
+          total_points_from_quizzes?: number | null
+          total_quizzes_completed?: number | null
+          user_id: string
+        }
+        Update: {
+          current_streak?: number | null
+          id?: string
+          last_quiz_date?: string | null
+          longest_streak?: number | null
+          total_points_from_quizzes?: number | null
+          total_quizzes_completed?: number | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      quizzes: {
+        Row: {
+          bonus_points_perfect: number | null
+          category: string | null
+          created_at: string | null
+          description: string | null
+          difficulty: string | null
+          generated_by: string | null
+          id: string
+          is_active: boolean | null
+          points_per_question: number | null
+          quiz_type: string | null
+          source_id: string | null
+          source_type: string | null
+          time_limit_seconds: number | null
+          title: string
+        }
+        Insert: {
+          bonus_points_perfect?: number | null
+          category?: string | null
+          created_at?: string | null
+          description?: string | null
+          difficulty?: string | null
+          generated_by?: string | null
+          id?: string
+          is_active?: boolean | null
+          points_per_question?: number | null
+          quiz_type?: string | null
+          source_id?: string | null
+          source_type?: string | null
+          time_limit_seconds?: number | null
+          title: string
+        }
+        Update: {
+          bonus_points_perfect?: number | null
+          category?: string | null
+          created_at?: string | null
+          description?: string | null
+          difficulty?: string | null
+          generated_by?: string | null
+          id?: string
+          is_active?: boolean | null
+          points_per_question?: number | null
+          quiz_type?: string | null
+          source_id?: string | null
+          source_type?: string | null
+          time_limit_seconds?: number | null
+          title?: string
+        }
+        Relationships: []
+      }
       tracked_votes: {
         Row: {
           bill_id: string
@@ -151,6 +288,104 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      user_quiz_answers: {
+        Row: {
+          attempt_id: string | null
+          id: string
+          is_correct: boolean | null
+          points_earned: number | null
+          question_id: string | null
+          time_taken_seconds: number | null
+          user_answer: string | null
+        }
+        Insert: {
+          attempt_id?: string | null
+          id?: string
+          is_correct?: boolean | null
+          points_earned?: number | null
+          question_id?: string | null
+          time_taken_seconds?: number | null
+          user_answer?: string | null
+        }
+        Update: {
+          attempt_id?: string | null
+          id?: string
+          is_correct?: boolean | null
+          points_earned?: number | null
+          question_id?: string | null
+          time_taken_seconds?: number | null
+          user_answer?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_quiz_answers_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
+            referencedRelation: "user_quiz_attempts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_quiz_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_quiz_attempts: {
+        Row: {
+          completed: boolean | null
+          completed_at: string | null
+          id: string
+          percentage: number | null
+          perfect_score: boolean | null
+          points_earned: number | null
+          quiz_id: string | null
+          score: number | null
+          started_at: string | null
+          time_taken_seconds: number | null
+          total_possible: number | null
+          user_id: string
+        }
+        Insert: {
+          completed?: boolean | null
+          completed_at?: string | null
+          id?: string
+          percentage?: number | null
+          perfect_score?: boolean | null
+          points_earned?: number | null
+          quiz_id?: string | null
+          score?: number | null
+          started_at?: string | null
+          time_taken_seconds?: number | null
+          total_possible?: number | null
+          user_id: string
+        }
+        Update: {
+          completed?: boolean | null
+          completed_at?: string | null
+          id?: string
+          percentage?: number | null
+          perfect_score?: boolean | null
+          points_earned?: number | null
+          quiz_id?: string | null
+          score?: number | null
+          started_at?: string | null
+          time_taken_seconds?: number | null
+          total_possible?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_quiz_attempts_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "quizzes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       votes_live: {
         Row: {
