@@ -1,0 +1,1 @@
+revoke execute on function public.handle_new_quiz_streak() from public, anon, authenticated;
