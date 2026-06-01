@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Leader } from "../types";
 import { fetchLocalLeadersByZip } from "../lib/api";
-import { LEVEL_CONFIG } from "./LevelConfig";
+import { FundingRow } from "./FundingRow";
 
 // LevelConfig inline since we removed the separate file
 const LEVEL_LABELS: Record<string, string> = {
@@ -103,6 +103,7 @@ export const LocalSearchView: React.FC = () => {
                               🌐 Official website ↗
                             </a>
                           )}
+                          <FundingRow leader={leader} color={color} />
                         </div>
                       </div>
                     </div>

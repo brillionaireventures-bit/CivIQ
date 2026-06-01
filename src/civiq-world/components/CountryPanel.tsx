@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { CountryProfile, PanelTab, NewsItem, Leader } from "../types";
 import { getStabilityColor, getStabilityLabel } from "../data/countries";
 import { fetchCountryNews, generateCountryBriefing } from "../lib/api";
+import { FundingRow } from "./FundingRow";
 
 interface CountryPanelProps {
   country: CountryProfile;
@@ -256,6 +257,7 @@ const LeaderRow: React.FC<{ leader: Leader }> = ({ leader }) => (
             ))}
           </div>
         )}
+        <FundingRow leader={leader} />
       </div>
     </div>
   </div>
