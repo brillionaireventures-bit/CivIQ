@@ -5,3 +5,33 @@ verify_jwt = false
 
 [functions.fetch-votes-live]
 verify_jwt = false
+
+[functions.openstates-api]
+verify_jwt = false
+
+[functions.newsdata-api]
+verify_jwt = false
+
+[functions.country-briefing]
+verify_jwt = false
+
+[functions.geocodio-proxy]
+verify_jwt = false
+
+[functions.census-proxy]
+verify_jwt = false
+
+[functions.legiscan-proxy]
+verify_jwt = false
+
+[functions.voter-info]
+verify_jwt = false
+
+[functions.openfec-proxy]
+verify_jwt = false
+
+[functions.mapbox-token]
+verify_jwt = false
+
+[functions.congress-api]
+verify_jwt = false
