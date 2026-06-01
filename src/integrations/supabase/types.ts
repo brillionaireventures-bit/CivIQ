@@ -332,6 +332,13 @@ export type Database = {
             referencedRelation: "quiz_questions"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "user_quiz_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "quiz_questions_public"
+            referencedColumns: ["id"]
+          },
         ]
       }
       user_quiz_attempts: {
@@ -446,10 +453,66 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      quiz_questions_public: {
+        Row: {
+          difficulty: string | null
+          id: string | null
+          option_a: string | null
+          option_b: string | null
+          option_c: string | null
+          option_d: string | null
+          order_index: number | null
+          points: number | null
+          question_text: string | null
+          quiz_id: string | null
+          source_url: string | null
+        }
+        Insert: {
+          difficulty?: string | null
+          id?: string | null
+          option_a?: string | null
+          option_b?: string | null
+          option_c?: string | null
+          option_d?: string | null
+          order_index?: number | null
+          points?: number | null
+          question_text?: string | null
+          quiz_id?: string | null
+          source_url?: string | null
+        }
+        Update: {
+          difficulty?: string | null
+          id?: string | null
+          option_a?: string | null
+          option_b?: string | null
+          option_c?: string | null
+          option_d?: string | null
+          order_index?: number | null
+          points?: number | null
+          question_text?: string | null
+          quiz_id?: string | null
+          source_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_questions_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "quizzes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
-      [_ in never]: never
+      check_quiz_answer: {
+        Args: { _answer: string; _question_id: string }
+        Returns: {
+          explanation: string
+          is_correct: boolean
+          points: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
