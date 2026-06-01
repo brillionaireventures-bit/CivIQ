@@ -29,6 +29,54 @@ Deno.serve(async (req) => {
       );
     }
 
+    // POST { state } branch — returns current House + Senate members for that state
+    // as a Leader[] for use by the openstates-api / CivIQ World flow.
+    if (req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      const state = typeof body?.state === "string" ? body.state.toUpperCase().slice(0, 2) : "";
+      if (!state) {
+        return new Response(
+          JSON.stringify({ error: "state required" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const r = await fetch(`${BASE_URL}/member/${state}?api_key=${apiKey}&limit=50&currentMember=true`);
+      if (!r.ok) {
+        return new Response(
+          JSON.stringify({ leaders: [], error: `congress ${r.status}` }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const data = await r.json();
+      const leaders = (data.members ?? []).map((m: Record<string, unknown>) => {
+        const terms = (m.terms as { item?: Array<{ chamber?: string }> } | undefined)?.item ?? [];
+        const chamber = terms[terms.length - 1]?.chamber ?? "";
+        const isSenate = chamber.toLowerCase().includes("senate");
+        return {
+          id: `cong-${m.bioguideId}`,
+          name: m.name ?? "",
+          title: isSenate ? "US Senator" : "US Representative",
+          level: "federal",
+          jurisdiction: state,
+          country: "US",
+          countryCode: "US",
+          party: (m.partyName as string) ?? "Unknown",
+          state,
+          district: (m.district as number | undefined)?.toString(),
+          avatar: "🏛️",
+          avatarBg: "rgba(220,53,69,0.15)",
+          bio: "",
+          issues: [],
+          photoUrl: (m.depiction as { imageUrl?: string } | undefined)?.imageUrl,
+          website: (m.url as string) ?? undefined,
+        };
+      });
+      return new Response(
+        JSON.stringify({ leaders, state }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
     const url = new URL(req.url);
     const endpoint = url.searchParams.get("endpoint") ?? "members";
     const memberId = url.searchParams.get("memberId");

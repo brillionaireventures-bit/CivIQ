@@ -21,6 +21,7 @@ import PresidentsPage from "./pages/library/PresidentsPage.tsx";
 import PolicyCenter from "./pages/library/PolicyCenter.tsx";
 import Timeline from "./pages/library/Timeline.tsx";
 import GovernmentDirectory from "./pages/library/GovernmentDirectory.tsx";
+import { WorldView, LocalSearchView } from "@/civiq-world";
 
 const queryClient = new QueryClient();
 
@@ -39,6 +40,11 @@ const App = () => (
           <Route path="/politicians" element={<Politicians />} />
           <Route path="/politicians/:bioguideId" element={<PoliticianDetail />} />
           <Route path="/news" element={<News />} />
+
+          {/* CivIQ World */}
+          <Route path="/world" element={<WorldView />} />
+          <Route path="/local" element={<LocalSearchView />} />
+
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/press" element={<Press />} />
