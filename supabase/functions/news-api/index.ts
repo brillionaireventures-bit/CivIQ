@@ -11,11 +11,16 @@ Deno.serve(async (req) => {
       });
     }
     const url = new URL(req.url);
-    const q = url.searchParams.get("q") ?? "congress OR legislation OR voting OR government";
-    const sources = url.searchParams.get("sources") ?? "reuters,associated-press,the-hill,politico,npr";
-    const language = url.searchParams.get("language") ?? "en";
-    const sortBy = url.searchParams.get("sortBy") ?? "publishedAt";
-    const pageSize = url.searchParams.get("pageSize") ?? "20";
+    const clamp = (v: string | null, max: number, dflt: string) => {
+      const s = (v ?? dflt).toString().slice(0, max);
+      return s;
+    };
+    const q = clamp(url.searchParams.get("q"), 200, "congress OR legislation OR voting OR government");
+    const sources = clamp(url.searchParams.get("sources"), 300, "reuters,associated-press,the-hill,politico,npr");
+    const language = clamp(url.searchParams.get("language"), 5, "en");
+    const sortBy = clamp(url.searchParams.get("sortBy"), 20, "publishedAt");
+    const pageSizeRaw = parseInt(url.searchParams.get("pageSize") ?? "20", 10);
+    const pageSize = String(Math.min(Math.max(isNaN(pageSizeRaw) ? 20 : pageSizeRaw, 1), 50));
 
     const target =
       `https://newsapi.org/v2/everything` +
