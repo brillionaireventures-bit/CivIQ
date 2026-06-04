@@ -115,9 +115,10 @@ export function FindMyReps() {
   return (
     <div className="mx-auto mt-8 max-w-2xl">
       <div className="mb-3 flex items-center justify-between gap-3 text-[11px]">
-        <div className="flex gap-1 rounded-full border border-border/60 bg-card p-1">
+        <div role="group" aria-label="Address lookup mode" className="flex gap-1 rounded-full border border-border/60 bg-card p-1">
           <button
             type="button"
+            aria-pressed={mode === "address"}
             onClick={() => { setMode("address"); reset(); }}
             className={`rounded-full px-3 py-1 font-semibold transition ${mode === "address" ? "bg-foreground text-background" : "text-muted-foreground"}`}
           >
@@ -125,6 +126,7 @@ export function FindMyReps() {
           </button>
           <button
             type="button"
+            aria-pressed={mode === "zip"}
             onClick={() => { setMode("zip"); reset(); }}
             className={`rounded-full px-3 py-1 font-semibold transition ${mode === "zip" ? "bg-foreground text-background" : "text-muted-foreground"}`}
           >
@@ -163,14 +165,18 @@ export function FindMyReps() {
             onChange={(e) => setCity(e.target.value)}
             className="rounded-full border border-border bg-background/80 px-4 py-3 text-sm placeholder:text-muted-foreground focus:border-foreground focus:outline-none sm:col-span-5"
           />
-          <select
-            value={stateCode}
-            onChange={(e) => setStateCode(e.target.value)}
-            className="rounded-full border border-border bg-background/80 px-4 py-3 text-sm focus:border-foreground focus:outline-none sm:col-span-3"
-          >
-            <option value="">State</option>
-            {US_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+          <div className="relative sm:col-span-3">
+            <label htmlFor="state-select" className="sr-only">State</label>
+            <select
+              id="state-select"
+              value={stateCode}
+              onChange={(e) => setStateCode(e.target.value)}
+              className="w-full rounded-full border border-border bg-background/80 px-4 py-3 text-sm focus:border-foreground focus:outline-none"
+            >
+              <option value="">State</option>
+              {US_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
           <input
             type="text"
             inputMode="numeric"
