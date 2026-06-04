@@ -1,8 +1,10 @@
 // Frontend config for the Congress API.
-// The api.data.gov key lives in the backend (Lovable Cloud secret: API_DATA_GOV_KEY)
+// The api.data.gov key lives in the backend (API_DATA_GOV_KEY Supabase secret)
 // and is used by the `congress-api` edge function. The browser never sees it.
 
 import { supabase } from "@/integrations/supabase/client";
+import { smartFetch } from "@/lib/smartFetch";
+import { TTL } from "@/lib/ttl";
 
 export const API_CONFIG = {
   EDGE_FUNCTION: "congress-api",
@@ -109,47 +111,48 @@ interface LegislatorsCurrentEntry {
 }
 
 export async function fetchAllMembers(): Promise<CongressMember[]> {
-  const cacheKey = "members:all:v1";
-  const cached = cacheGet<CongressMember[]>(cacheKey);
-  if (cached && cached.length > 100) return cached;
   try {
-    const r = await fetch(
-      "https://unitedstates.github.io/congress-legislators/legislators-current.json",
+    return await smartFetch<CongressMember[]>(
+      "members:all:v1",
+      async () => {
+        const { data, error } = await supabase.functions.invoke("legislators-current", {
+          method: "GET",
+        });
+        if (error) throw error;
+        const arr = (data as LegislatorsCurrentEntry[]) ?? [];
+        return arr
+          .map((l) => {
+            const term = l.terms?.[l.terms.length - 1];
+            if (!term || !term.state || !term.type) return null;
+            const bio = l.id?.bioguide;
+            if (!bio) return null;
+            const name =
+              l.name?.official_full ||
+              `${l.name?.first ?? ""} ${l.name?.last ?? ""}`.trim() ||
+              "Unknown";
+            const party =
+              term.party === "Democrat"
+                ? "Democratic"
+                : term.party === "Republican"
+                  ? "Republican"
+                  : term.party ?? "Independent";
+            const chamber = term.type === "sen" ? "Senate" : "House";
+            return {
+              bioguideId: bio,
+              name,
+              state: term.state.toUpperCase(),
+              district: term.type === "rep" ? term.district : undefined,
+              partyName: party,
+              terms: { item: [{ chamber }] },
+              depiction: {
+                imageUrl: `https://unitedstates.github.io/images/congress/225x275/${bio}.jpg`,
+              },
+            } satisfies CongressMember;
+          })
+          .filter((m): m is NonNullable<typeof m> => m !== null);
+      },
+      TTL.WORLD_LEADERS,
     );
-    if (!r.ok) throw new Error(`legislators ${r.status}`);
-    const arr = (await r.json()) as LegislatorsCurrentEntry[];
-    const members: CongressMember[] = arr
-      .map((l) => {
-        const term = l.terms?.[l.terms.length - 1];
-        if (!term || !term.state || !term.type) return null;
-        const bio = l.id?.bioguide;
-        if (!bio) return null;
-        const name =
-          l.name?.official_full ||
-          `${l.name?.first ?? ""} ${l.name?.last ?? ""}`.trim() ||
-          "Unknown";
-        const party =
-          term.party === "Democrat"
-            ? "Democratic"
-            : term.party === "Republican"
-              ? "Republican"
-              : term.party ?? "Independent";
-        const chamber = term.type === "sen" ? "Senate" : "House";
-        return {
-          bioguideId: bio,
-          name,
-          state: term.state.toUpperCase(),
-          district: term.type === "rep" ? term.district : undefined,
-          partyName: party,
-          terms: { item: [{ chamber }] },
-          depiction: {
-            imageUrl: `https://unitedstates.github.io/images/congress/225x275/${bio}.jpg`,
-          },
-        } satisfies CongressMember;
-      })
-      .filter((m): m is NonNullable<typeof m> => m !== null);
-    cacheSet(cacheKey, members);
-    return members;
   } catch (err) {
     console.error("fetchAllMembers error:", err);
     return [];
