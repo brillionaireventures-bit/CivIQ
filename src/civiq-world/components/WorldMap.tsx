@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
+import { Loader2 } from "lucide-react";
 import { CountryProfile } from "../types";
 import { getStabilityColor } from "../data/countries";
 import { supabase } from "@/integrations/supabase/client";
@@ -128,10 +129,33 @@ export const WorldMap: React.FC<WorldMapProps> = ({
     });
   }, [selectedCode, countries]);
 
+  const mapStyles: React.CSSProperties = {
+    width: "100%",
+    flex: 1,
+    minHeight: 320,
+    background: "#07090f",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  };
+
   if (error) {
     return (
-      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", background: "#07090f", color: "rgba(184,148,60,0.6)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: "0.1em" }}>
-        {error}
+      <div style={mapStyles}>
+        <p style={{ color: "rgba(184,148,60,0.7)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: "0.08em" }}>
+          {error}
+        </p>
+      </div>
+    );
+  }
+
+  if (!token) {
+    return (
+      <div style={mapStyles}>
+        <Loader2
+          className="animate-spin"
+          style={{ width: 20, height: 20, color: "rgba(184,148,60,0.6)" }}
+        />
       </div>
     );
   }
