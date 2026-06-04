@@ -135,6 +135,7 @@ export const VerdictCard = ({ vote, bill, rep }: Props) => {
           <img
             src={rep.photo}
             alt={rep.name}
+            loading="lazy"
             className="h-8 w-8 rounded-full object-cover ring-1 ring-border"
           />
           <div className="min-w-0 flex-1">

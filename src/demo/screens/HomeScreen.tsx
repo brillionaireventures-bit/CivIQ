@@ -394,6 +394,7 @@ const MiniRepCard = ({
           <img
             src={official.photoUrl}
             alt={official.name}
+            loading="lazy"
             className="h-10 w-10 rounded-full object-cover ring-1 ring-border"
             onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
           />
