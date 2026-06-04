@@ -1,6 +1,8 @@
 // Live news service — proxied through the `news-api` edge function so the
 // NewsAPI Developer plan (localhost-only browser requests) works in production.
 import { supabase } from "@/integrations/supabase/client";
+import { smartFetch } from "@/lib/smartFetch";
+import { TTL } from "@/lib/ttl";
 
 export interface NewsApiArticle {
   source: { id: string | null; name: string };
@@ -57,19 +59,31 @@ export type LocalNewsResult =
 
 export async function getLocalNewsByZip(zip: string): Promise<LocalNewsResult> {
   if (!/^\d{5}$/.test(zip)) return { status: "invalid_zip" };
+
+  // Resolve ZIP → city/state via edge function (never direct client fetch)
   let city = "";
   let state = "";
   try {
-    const res = await fetch(`https://api.zippopotam.us/us/${zip}`);
-    if (!res.ok) return { status: "invalid_zip" };
-    const data = await res.json();
-    const place = data?.places?.[0];
-    city = place?.["place name"] ?? "";
-    state = place?.["state abbreviation"] ?? "";
+    type ZipPayload = { city: string; state: string; error?: string };
+    const place = await smartFetch<ZipPayload>(
+      `zip:${zip}`,
+      async () => {
+        const { data, error } = await supabase.functions.invoke(`zip-lookup?zip=${zip}`, {
+          method: "GET",
+        });
+        if (error) throw error;
+        if ((data as ZipPayload).error) throw new Error((data as ZipPayload).error);
+        return data as ZipPayload;
+      },
+      TTL.NEWS_BY_ZIP,
+    );
+    city = place.city;
+    state = place.state;
     if (!city || !state) return { status: "invalid_zip" };
   } catch {
     return { status: "invalid_zip" };
   }
+
   try {
     const articles = await call({
       q: `${city} ${state} local government politics community`,
