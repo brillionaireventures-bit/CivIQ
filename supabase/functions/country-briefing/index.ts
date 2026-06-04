@@ -24,8 +24,9 @@ const SYSTEM = "You are a nonpartisan civic analyst writing for a civic-educatio
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const key = Deno.env.get("LOVABLE_API_KEY");
-    if (!key) return json({ error: "LOVABLE_API_KEY not configured" }, 500);
+    const key = Deno.env.get("ANTHROPIC_API_KEY");
+    if (!key) return json({ error: "ANTHROPIC_API_KEY not configured" }, 500);
+
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
     const { mode, country, leader } = parsed.data;
@@ -39,18 +40,18 @@ Deno.serve(async (req) => {
       return json({ error: "missing payload for mode" }, 400);
     }
 
-    const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${key}`,
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          { role: "system", content: SYSTEM },
-          { role: "user", content: userPrompt },
-        ],
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 256,
+        system: SYSTEM,
+        messages: [{ role: "user", content: userPrompt }],
       }),
     });
 
@@ -59,7 +60,7 @@ Deno.serve(async (req) => {
     if (!r.ok) return json({ error: `AI ${r.status}`, text: "" }, 200);
 
     const data = await r.json();
-    const text = data.choices?.[0]?.message?.content ?? "";
+    const text: string = data.content?.[0]?.text ?? "";
 
     if (mode === "bio") {
       try {
