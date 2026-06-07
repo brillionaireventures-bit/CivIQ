@@ -259,6 +259,15 @@ export const RepIQModal = ({ open, onClose, rep }: Props) => {
         <div className="flex-1 overflow-y-auto p-4 pt-3">
           {tab === "overview" && (
             <div className="space-y-3">
+              {!bioguideId && (
+                <div className="rounded-xl border border-accent/30 bg-accent/5 p-3 text-[11px] text-muted-foreground">
+                  <p className="font-semibold text-foreground">State or local official</p>
+                  <p className="mt-0.5">
+                    Federal Congress data (committees, sponsored bills, campaign finance) isn't
+                    available for this office. Showing basic profile only.
+                  </p>
+                </div>
+              )}
               <BipartisanArcGauge value={bipartisan} loading={memberLoading} />
 
               {/* District stats */}
