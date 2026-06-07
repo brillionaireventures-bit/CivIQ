@@ -16,16 +16,8 @@ export async function getDbCache<T>(key: string): Promise<T | null> {
   }
 }
 
-export async function setDbCache<T>(key: string, data: T, ttlMinutes: number): Promise<void> {
-  try {
-    const expiresAt = new Date(Date.now() + ttlMinutes * 60_000).toISOString();
-    await supabase
-      .from("api_cache")
-      .upsert(
-        { cache_key: key, payload: data as never, expires_at: expiresAt, updated_at: new Date().toISOString() },
-        { onConflict: "cache_key" },
-      );
-  } catch {
-    // best-effort
-  }
+export async function setDbCache<T>(_key: string, _data: T, _ttlMinutes: number): Promise<void> {
+  // No-op from the client. The shared api_cache table is write-restricted to
+  // service-role (edge functions) to prevent cache poisoning by anonymous users.
+  // Edge function proxies are responsible for backfilling the DB cache.
 }
