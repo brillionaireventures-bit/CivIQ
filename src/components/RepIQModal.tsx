@@ -451,6 +451,8 @@ export const RepIQModal = ({ open, onClose, rep }: Props) => {
       />
     </>
   );
+
+  return createPortal(node, document.body);
 };
 
 /* ---- helpers ---- */
