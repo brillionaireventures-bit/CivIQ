@@ -45,7 +45,7 @@ export const TrackScreen = () => {
   }, [section]);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="px-5 pt-12 pb-2">
         <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           Votes
@@ -132,7 +132,7 @@ const RollCallFeed = () => {
         <LiveIndicator status={status} />
       </header>
 
-      <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-5 pb-24">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-24">
         <NewContentBanner count={pendingCount} label="vote" onTap={onBannerTap} />
 
         <ScheduledVotesCarousel />
@@ -316,7 +316,7 @@ const RepDetailPanel = () => {
         </div>
       </header>
 
-      <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-5 pb-24">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-24">
         <section>
           <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Contact

@@ -1,26 +1,22 @@
-## The bug
-
-`src/components/RepIQModal.tsx` builds the modal JSX into a `const node = (...)` block (lines 181–453) but the component function never returns it. Clicking a politician/member card correctly fires `openRepIQ(...)` → `setActiveRep(rep)`, so the state updates, but `<RepIQModal>` itself renders `undefined`. That's why nothing appears.
-
-`createPortal` is already imported at the top of the file but never used.
+## Problem
+The Votes tab (`/demo` → TrackScreen) cannot scroll because flexbox ancestors prevent the scroll container from shrinking. In CSS flex, a `flex-1` child with `overflow-y-auto` will expand to its content height instead of scrolling unless every ancestor flex container has `min-h-0`.
 
 ## Fix
+Add `min-h-0` to three wrapper nodes in the flex chain:
 
-One small edit — add a `return` at the end of the component, using `createPortal` so the modal mounts on `document.body` and isn't affected by the phone frame's `overflow-hidden` clipping ancestor.
+1. **`src/demo/DemoApp.tsx`** — tab content wrapper
+   - Change `className={cn("h-full w-full", ...)}` to `className={cn("h-full min-h-0 w-full", ...)}`
 
-```diff
-    </>
-  );
-+
-+  return createPortal(node, document.body);
-};
-```
+2. **`src/demo/screens/TrackScreen.tsx`** — outer screen wrapper
+   - Change `<div className="flex h-full flex-col">` to `<div className="flex h-full min-h-0 flex-col">`
 
-No changes needed to `MyRepsPanel`, `MembersPanel`, `DemoContext`, or `DemoApp` — their click handlers and state plumbing are already correct.
+3. **`src/demo/screens/TrackScreen.tsx`** — scroll containers (two occurrences)
+   - RollCallFeed scroll div: change `className="flex-1 space-y-4 overflow-y-auto ..."` to `className="min-h-0 flex-1 space-y-4 overflow-y-auto ..."`
+   - RepDetailPanel scroll div: same change
 
 ## Verification
+- Open `/demo` or home page phone preview
+- Switch to Votes tab
+- Confirm vertical scrolling works on both Roll-Call Votes and My Reps sections
 
-- Demo → Track tab → enter ZIP → click a rep card → RepIQ modal appears.
-- Demo → Discover → Members → click any member → modal appears with their photo/party/state/district.
-- /politicians → click any politician → modal appears (already mounted in `Politicians.tsx`).
-- Close (X / backdrop / Esc) still works.
+No business logic changes — pure CSS/layout fix.
