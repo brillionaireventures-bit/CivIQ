@@ -40,6 +40,7 @@ const App = () => (
           <Route path="/feed" element={<Navigate to="/demo" replace />} />
           <Route path="/politicians" element={<Politicians />} />
           <Route path="/politicians/:bioguideId" element={<PoliticianDetail />} />
+          <Route path="/repiq/:bioguideId" element={<RepIQPage />} />
           <Route path="/news" element={<News />} />
 
           {/* CivIQ World */}
