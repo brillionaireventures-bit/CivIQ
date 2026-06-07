@@ -35,3 +35,6 @@ verify_jwt = false
 
 [functions.congress-api]
 verify_jwt = false
+
+[functions.ballot-measures]
+verify_jwt = false
