@@ -48,7 +48,7 @@ const ScreenSwitcher = () => {
         <div
           key={tab}
           className={cn(
-            "h-full w-full",
+            "h-full min-h-0 w-full",
             anim === "in-right" && "animate-[slideInRight_250ms_ease-out]",
             anim === "in-left" && "animate-[slideInLeft_250ms_ease-out]",
           )}
