@@ -9,6 +9,7 @@ import Index from "./pages/Index.tsx";
 import Demo from "./pages/Demo.tsx";
 import Politicians from "./pages/Politicians.tsx";
 import PoliticianDetail from "./pages/PoliticianDetail.tsx";
+import RepIQPage from "./pages/RepIQPage.tsx";
 import News from "./pages/News.tsx";
 import Terms from "./pages/Terms.tsx";
 import Privacy from "./pages/Privacy.tsx";
@@ -39,6 +40,7 @@ const App = () => (
           <Route path="/feed" element={<Navigate to="/demo" replace />} />
           <Route path="/politicians" element={<Politicians />} />
           <Route path="/politicians/:bioguideId" element={<PoliticianDetail />} />
+          <Route path="/repiq/:bioguideId" element={<RepIQPage />} />
           <Route path="/news" element={<News />} />
 
           {/* CivIQ World */}
