@@ -33,9 +33,9 @@ export const LeaderOfTheDay = ({ leader, topicSlug }: { leader: LeaderOfDay; top
         {leader.party[0]?.toUpperCase() ?? "I"}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-[200px_1fr]">
+      <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-[140px_minmax(0,1fr)]">
         <div
-          className="relative h-[200px] w-full overflow-hidden rounded-xl sm:w-[200px]"
+          className="relative h-[160px] w-full overflow-hidden rounded-xl sm:h-[180px] sm:w-[140px]"
           style={{ background: "#0A0E1A" }}
         >
           {leader.photo ? (
@@ -60,12 +60,12 @@ export const LeaderOfTheDay = ({ leader, topicSlug }: { leader: LeaderOfDay; top
           )}
         </div>
 
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#1D6FE8" }}>
             Leader of the Day
           </p>
           <h2
-            className="mt-1 text-2xl leading-tight"
+            className="mt-1 break-words text-xl leading-tight"
             style={{ fontFamily: "'Playfair Display', serif", fontWeight: 900, color: "#F9FAFB" }}
           >
             {leader.name}
@@ -93,7 +93,7 @@ export const LeaderOfTheDay = ({ leader, topicSlug }: { leader: LeaderOfDay; top
                 style={{ color: "#D1D5DB", fontFamily: "'DM Sans', sans-serif" }}
               >
                 <span style={{ color: "#1D6FE8" }}>▸</span>
-                <span className="flex-1">{a}</span>
+                <span className="line-clamp-2 min-w-0 flex-1">{a}</span>
               </li>
             ))}
           </ul>

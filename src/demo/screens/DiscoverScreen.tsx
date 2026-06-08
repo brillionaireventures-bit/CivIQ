@@ -49,7 +49,7 @@ export const DiscoverScreen = () => {
             TTL.NEWS_TICKER,
           ),
           smartFetch<DailyDiscovery>(
-            `discover:daily:${new Date().toISOString().slice(0, 10)}`,
+            `discover:daily:v2:${new Date().toISOString().slice(0, 10)}`,
             async () => {
               const { data, error } = await supabase.functions.invoke("daily-discovery");
               if (error) throw error;
