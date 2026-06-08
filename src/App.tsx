@@ -23,6 +23,7 @@ import PolicyCenter from "./pages/library/PolicyCenter.tsx";
 import Timeline from "./pages/library/Timeline.tsx";
 import GovernmentDirectory from "./pages/library/GovernmentDirectory.tsx";
 import { WorldView, LocalSearchView } from "@/civiq-world";
+import QuizPage from "./pages/QuizPage.tsx";
 
 const queryClient = new QueryClient();
 
@@ -46,6 +47,7 @@ const App = () => (
           {/* CivIQ World */}
           <Route path="/world" element={<WorldView />} />
           <Route path="/local" element={<LocalSearchView />} />
+          <Route path="/quiz" element={<QuizPage />} />
 
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
