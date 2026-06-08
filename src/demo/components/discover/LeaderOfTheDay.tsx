@@ -33,9 +33,9 @@ export const LeaderOfTheDay = ({ leader, topicSlug }: { leader: LeaderOfDay; top
         {leader.party[0]?.toUpperCase() ?? "I"}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-[200px_1fr]">
+      <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-[140px_minmax(0,1fr)]">
         <div
-          className="relative h-[200px] w-full overflow-hidden rounded-xl sm:w-[200px]"
+          className="relative h-[160px] w-full overflow-hidden rounded-xl sm:h-[180px] sm:w-[140px]"
           style={{ background: "#0A0E1A" }}
         >
           {leader.photo ? (
