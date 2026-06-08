@@ -130,6 +130,7 @@ Deno.serve(async (req) => {
         }
         path = `/member/${encodeURIComponent(memberId)}/committee-assignments?format=json`;
         break;
+      case "bill-summaries":
         if (!congress || !billType || !billNumber) {
           return new Response(
             JSON.stringify({ error: "congress, billType, billNumber required for bill-summaries" }),
