@@ -70,28 +70,24 @@ function pseudoScore(seed: string): number {
   return h % 101;
 }
 
-async function fetchCommittees(bioguideId: string): Promise<MemberDetail["committees"]> {
-  try {
-    const raw = await call({ endpoint: "member-committees", memberId: bioguideId });
-    const items: any[] =
-      raw?.memberCommitteeAssignments?.committees ??
-      raw?.committeeAssignments?.item ??
-      raw?.committees?.item ??
-      raw?.committees ??
-      [];
-    return items
-      .map((c: any) => ({
-        name: c.name ?? c.committee?.name ?? c.committeeName ?? "Committee",
-        role: /chair/i.test(c.title ?? c.role ?? "")
-          ? ("Chair" as const)
-          : /rank/i.test(c.title ?? c.role ?? "")
-            ? ("Ranking Member" as const)
-            : ("Member" as const),
-      }))
-      .filter((c) => c.name && c.name !== "Committee");
-  } catch {
-    return [];
-  }
+async function fetchCommittees(member: any): Promise<MemberDetail["committees"]> {
+  // Congress.gov exposes committees only when nested on member-detail; not all
+  // members include them. Read defensively and return [] if absent.
+  const items: any[] =
+    member?.committeeAssignments?.item ??
+    member?.committees?.item ??
+    member?.committees ??
+    [];
+  return items
+    .map((c: any) => ({
+      name: c.name ?? c.committee?.name ?? c.committeeName ?? "Committee",
+      role: /chair/i.test(c.title ?? c.role ?? "")
+        ? ("Chair" as const)
+        : /rank/i.test(c.title ?? c.role ?? "")
+          ? ("Ranking Member" as const)
+          : ("Member" as const),
+    }))
+    .filter((c) => c.name && c.name !== "Committee");
 }
 
 export async function getMember(bioguideId: string): Promise<MemberDetail | null> {
