@@ -61,7 +61,7 @@ async function buildPayload(supabase: ReturnType<typeof createClient>) {
   // 2) Topic of the day — derive from most recent votes_live category
   const { data: voteRows } = await supabase
     .from("votes_live")
-    .select("category, bill_title, bill_number, bill_summary, rep_name, rep_party, rep_state, bioguide_id, vote_date")
+    .select("congress, category, bill_title, bill_number, bill_summary, result, vote_date")
     .order("vote_date", { ascending: false })
     .limit(50);
 
@@ -84,48 +84,95 @@ async function buildPayload(supabase: ReturnType<typeof createClient>) {
     trendingScore: topCategory?.[1] ?? 1,
   };
 
-  // 3) Leader of the day — most active member in votes_live
-  const repCounts = new Map<string, { count: number; row: NonNullable<typeof trendingBill> }>();
-  for (const r of voteRows ?? []) {
-    if (!r.bioguide_id) continue;
-    const existing = repCounts.get(r.bioguide_id);
-    if (existing) existing.count++;
-    else repCounts.set(r.bioguide_id, { count: 1, row: r });
-  }
-  const topRep = [...repCounts.values()].sort((a, b) => b.count - a.count)[0]?.row;
-
-  const recentActions: string[] = [];
-  if (topRep) {
-    const repVotes = (voteRows ?? []).filter((v) => v.bioguide_id === topRep.bioguide_id).slice(0, 3);
-    for (const v of repVotes) {
-      recentActions.push(`Voted on ${v.bill_number ?? "bill"}: ${(v.bill_title ?? "").slice(0, 80)}`);
-    }
-  }
-  while (recentActions.length < 3) recentActions.push("Trending on CivIQ feed");
-
-  const leaderOfDay = topRep
-    ? {
-        bioguideId: topRep.bioguide_id ?? "",
-        name: topRep.rep_name ?? "Member of Congress",
-        title: "U.S. Congress",
-        state: topRep.rep_state ?? "",
-        party: topRep.rep_party ?? "I",
-        photo: topRep.bioguide_id
-          ? `https://bioguide.congress.gov/bioguide/photo/${topRep.bioguide_id[0]}/${topRep.bioguide_id}.jpg`
-          : "",
-        recentActions: recentActions.slice(0, 3),
-      }
-    : {
-        bioguideId: "",
-        name: "Spotlight unavailable",
-        title: "U.S. Congress",
-        state: "",
-        party: "I",
-        photo: "",
-        recentActions,
-      };
+  // 3) Leader of the day — sponsor of the trending bill (via Congress.gov)
+  const leaderOfDay = await buildLeader(trendingBill);
 
   return { newsHeadlines, topicOfDay, leaderOfDay };
+}
+
+const FALLBACK_LEADERS = [
+  { bioguideId: "S000148", name: "Charles E. Schumer", title: "U.S. Senator", state: "NY", party: "D" },
+  { bioguideId: "J000299", name: "Hakeem S. Jeffries", title: "U.S. Representative", state: "NY", party: "D" },
+  { bioguideId: "T000250", name: "John Thune", title: "U.S. Senator", state: "SD", party: "R" },
+  { bioguideId: "J000304", name: "Mike Johnson", title: "U.S. Representative", state: "LA", party: "R" },
+];
+
+function photoUrl(bio: string) {
+  return `https://bioguide.congress.gov/bioguide/photo/${bio[0]}/${bio}.jpg`;
+}
+
+function parseBillNumber(s: string | null | undefined): { type: string; number: string } | null {
+  if (!s) return null;
+  const m = s.replace(/\s+/g, "").match(/^([A-Za-z]+)(\d+)$/);
+  if (!m) return null;
+  return { type: m[1].toLowerCase(), number: m[2] };
+}
+
+async function buildLeader(trendingBill: { congress?: number | null; bill_number?: string | null; result?: string | null } | null) {
+  const key = Deno.env.get("API_DATA_GOV_KEY");
+  const parsed = parseBillNumber(trendingBill?.bill_number);
+  if (key && trendingBill?.congress && parsed) {
+    try {
+      const url = `https://api.congress.gov/v3/bill/${trendingBill.congress}/${parsed.type}/${parsed.number}?format=json&api_key=${key}`;
+      const r = await fetch(url, { headers: { "User-Agent": "CivIQ/1.0" } });
+      if (r.ok) {
+        const j = await r.json();
+        const bill = j.bill ?? {};
+        const sponsor = bill.sponsors?.[0];
+        if (sponsor?.bioguideId) {
+          const isSenate = (bill.originChamber ?? "").toLowerCase().startsWith("sen");
+          const actions: string[] = [
+            `Sponsored ${trendingBill.bill_number} — ${(bill.title ?? "").slice(0, 70)}`.trim(),
+          ];
+          if (trendingBill.result) actions.push(`Roll call result: ${trendingBill.result}`);
+          // best-effort: pull one more sponsored bill
+          try {
+            const r2 = await fetch(
+              `https://api.congress.gov/v3/member/${sponsor.bioguideId}/sponsored-legislation?format=json&limit=2&api_key=${key}`,
+              { headers: { "User-Agent": "CivIQ/1.0" } },
+            );
+            if (r2.ok) {
+              const j2 = await r2.json();
+              const other = (j2.sponsoredLegislation ?? []).find(
+                (s: { number?: string }) => s.number && s.number !== parsed.number,
+              );
+              if (other?.title) actions.push(`Also sponsored: ${String(other.title).slice(0, 70)}`);
+            }
+          } catch { /* noop */ }
+          while (actions.length < 3) actions.push("Active on Capitol Hill this week");
+
+          return {
+            bioguideId: sponsor.bioguideId,
+            name: sponsor.fullName ?? `${sponsor.firstName ?? ""} ${sponsor.lastName ?? ""}`.trim() ?? "Member of Congress",
+            title: isSenate ? "U.S. Senator" : "U.S. Representative",
+            state: sponsor.state ?? "",
+            party: sponsor.party ?? "I",
+            photo: photoUrl(sponsor.bioguideId),
+            recentActions: actions.slice(0, 3),
+          };
+        }
+      }
+    } catch (e) {
+      console.warn("sponsor lookup failed", e);
+    }
+  }
+
+  // Deterministic fallback by day so it rotates
+  const idx = Math.floor(Date.now() / 86_400_000) % FALLBACK_LEADERS.length;
+  const f = FALLBACK_LEADERS[idx];
+  return {
+    bioguideId: f.bioguideId,
+    name: f.name,
+    title: f.title,
+    state: f.state,
+    party: f.party,
+    photo: photoUrl(f.bioguideId),
+    recentActions: [
+      "Featured leader of the day",
+      trendingBill?.bill_title ? `Following: ${trendingBill.bill_title.slice(0, 70)}` : "Tracking active legislation",
+      "Tap View Record for full voting history",
+    ],
+  };
 }
 
 async function fetchHeadlines() {
