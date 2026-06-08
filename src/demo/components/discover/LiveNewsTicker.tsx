@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface TickerItem {
   id: string;
@@ -17,15 +17,48 @@ function timeAgo(iso: string): string {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
+function TickerRow({ items }: { items: TickerItem[] }) {
+  return (
+    <>
+      {items.map((item) => (
+        <a
+          key={item.id}
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center gap-2 px-4 text-[14px] transition hover:opacity-80"
+          style={{ color: "#E5E7EB", fontFamily: "'DM Sans', sans-serif" }}
+        >
+          <span aria-hidden className="text-[12px]">{item.sourceIcon}</span>
+          <span className="whitespace-nowrap">{item.title}</span>
+          <span className="whitespace-nowrap text-[11px]" style={{ color: "#6B7280" }}>
+            {item.source} · {timeAgo(item.publishedAt)}
+          </span>
+          <span className="mx-2 text-[11px]" style={{ color: "#374151" }}>|</span>
+        </a>
+      ))}
+    </>
+  );
+}
+
 export const LiveNewsTicker = ({ items }: { items: TickerItem[] }) => {
-  const [idx, setIdx] = useState(0);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [duration, setDuration] = useState(40);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    if (paused || items.length <= 1) return;
-    const t = setInterval(() => setIdx((i) => (i + 1) % items.length), 8000);
-    return () => clearInterval(t);
-  }, [paused, items.length]);
+    const el = trackRef.current;
+    if (!el || !items.length) return;
+    const resize = () => {
+      const w = el.scrollWidth / 2; // only half because we duplicate
+      const seconds = Math.max(20, w / 60); // ~60px per second
+      setDuration(seconds);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [items.length]);
 
   if (!items.length) {
     return (
@@ -38,32 +71,30 @@ export const LiveNewsTicker = ({ items }: { items: TickerItem[] }) => {
     );
   }
 
-  const item = items[idx];
-
   return (
     <div
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="relative flex h-10 items-center overflow-hidden px-4"
+      className="relative flex h-10 items-center overflow-hidden"
       style={{ background: "#111827", borderLeft: "2px solid #1D6FE8" }}
     >
-      <span className="mr-2 text-[10px] font-bold uppercase tracking-widest" style={{ color: "#1D6FE8" }}>
+      <span className="shrink-0 px-4 text-[10px] font-bold uppercase tracking-widest" style={{ color: "#1D6FE8" }}>
         ● Live
       </span>
-      <a
-        href={item.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        key={item.id}
-        className="flex flex-1 items-center gap-2 truncate text-[14px] transition hover:opacity-80"
-        style={{ color: "#E5E7EB", fontFamily: "'DM Sans', sans-serif" }}
-      >
-        <span aria-hidden>{item.sourceIcon}</span>
-        <span className="truncate">{item.title}</span>
-        <span className="ml-auto whitespace-nowrap text-[11px]" style={{ color: "#6B7280" }}>
-          {item.source} · {timeAgo(item.publishedAt)}
-        </span>
-      </a>
+      <div className="relative flex-1 overflow-hidden">
+        <div
+          ref={trackRef}
+          className="flex"
+          style={{
+            animation: `marquee ${duration}s linear infinite`,
+            animationPlayState: paused ? "paused" : "running",
+            width: "max-content",
+          }}
+        >
+          <TickerRow items={items} />
+          <TickerRow items={items} />
+        </div>
+      </div>
     </div>
   );
 };
