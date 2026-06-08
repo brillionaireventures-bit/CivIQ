@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
   );
 
   const today = new Date().toISOString().slice(0, 10);
-  const CACHE_KEY = `daily-discovery:${today}`;
+  const CACHE_KEY = `daily-discovery:v2:${today}`;
 
   try {
     // Shared cache (everything except per-user quiz status)
