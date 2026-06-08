@@ -19,6 +19,7 @@ import { getCampaignFinance, type CampaignTotals } from "@/services/fecService";
 import { BipartisanArcGauge } from "@/components/repiq/BipartisanArcGauge";
 import { SponsoredBillsList } from "@/components/repiq/SponsoredBillsList";
 import { InAppBrowserSheet } from "@/components/repiq/InAppBrowserSheet";
+import { RepVotesList } from "@/components/repiq/RepVotesList";
 
 export interface RepIQRep {
   name: string;
