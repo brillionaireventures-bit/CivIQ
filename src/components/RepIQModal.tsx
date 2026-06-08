@@ -336,46 +336,50 @@ export const RepIQModal = ({ open, onClose, rep }: Props) => {
             <div className="space-y-4">
               <div>
                 <SectionHeader icon={<BarChart3 className="h-3.5 w-3.5" />} label="Floor votes" />
-                {recentVotes.length > 0 ? (
-                  <ul className="mt-2 space-y-2">
-                    {recentVotes.map((v) => {
-                      const yea = v.position === "Yea";
-                      const nay = v.position === "Nay";
-                      return (
-                        <li
-                          key={v.id}
-                          className="flex items-start gap-2 rounded-lg border border-border/60 bg-card p-2"
-                        >
-                          <span
-                            className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full ${
-                              yea
-                                ? "bg-success/15 text-success"
-                                : nay
-                                  ? "bg-destructive/15 text-destructive"
-                                  : "bg-muted text-muted-foreground"
-                            }`}
+                <div className="mt-2">
+                  {bioguideId ? (
+                    <RepVotesList bioguideId={bioguideId} />
+                  ) : recentVotes.length > 0 ? (
+                    <ul className="space-y-2">
+                      {recentVotes.map((v) => {
+                        const yea = v.position === "Yea";
+                        const nay = v.position === "Nay";
+                        return (
+                          <li
+                            key={v.id}
+                            className="flex items-start gap-2 rounded-lg border border-border/60 bg-card p-2"
                           >
-                            {yea ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold leading-tight">
-                              Voted {v.position.toUpperCase()} on {v.billTitle}
-                            </p>
-                            {v.billSummary && (
-                              <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">
-                                {v.billSummary}
+                            <span
+                              className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full ${
+                                yea
+                                  ? "bg-success/15 text-success"
+                                  : nay
+                                    ? "bg-destructive/15 text-destructive"
+                                    : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              {yea ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold leading-tight">
+                                Voted {v.position.toUpperCase()} on {v.billTitle}
                               </p>
-                            )}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="mt-2 rounded-lg border border-dashed border-border bg-muted/30 p-3 text-xs text-muted-foreground">
-                    Floor votes are available in the full profile.
-                  </p>
-                )}
+                              {v.billSummary && (
+                                <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">
+                                  {v.billSummary}
+                                </p>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="rounded-lg border border-dashed border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+                      No floor votes available.
+                    </p>
+                  )}
+                </div>
               </div>
               <div>
                 <SectionHeader icon={<Users className="h-3.5 w-3.5" />} label="Sponsored bills" />
