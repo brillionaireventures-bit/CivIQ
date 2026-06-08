@@ -60,12 +60,12 @@ export const LeaderOfTheDay = ({ leader, topicSlug }: { leader: LeaderOfDay; top
           )}
         </div>
 
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "#1D6FE8" }}>
             Leader of the Day
           </p>
           <h2
-            className="mt-1 text-2xl leading-tight"
+            className="mt-1 break-words text-xl leading-tight"
             style={{ fontFamily: "'Playfair Display', serif", fontWeight: 900, color: "#F9FAFB" }}
           >
             {leader.name}
