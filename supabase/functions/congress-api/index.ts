@@ -121,7 +121,15 @@ Deno.serve(async (req) => {
         }
         path = `/member/${encodeURIComponent(memberId)}?format=json`;
         break;
-      case "bill-summaries":
+      case "member-committees":
+        if (!memberId) {
+          return new Response(
+            JSON.stringify({ error: "memberId is required for member-committees" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+        path = `/member/${encodeURIComponent(memberId)}/committee-assignments?format=json`;
+        break;
         if (!congress || !billType || !billNumber) {
           return new Response(
             JSON.stringify({ error: "congress, billType, billNumber required for bill-summaries" }),
