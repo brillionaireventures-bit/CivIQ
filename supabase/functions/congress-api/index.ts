@@ -8,6 +8,7 @@ const ALLOWED_ENDPOINTS = new Set([
   "bills",
   "sponsored-legislation",
   "member-detail",
+  "member-committees",
   "bill-summaries",
   "house-votes",
   "house-vote-members",
