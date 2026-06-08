@@ -1,65 +1,53 @@
-## Why RepIQ looks empty today (audit)
+# Why Discover is struggling
 
-After re-checking the Congress edge function response and the data layer, the page is rendering correctly — but the parsers and data sources behind it have drifted:
+Two real problems, both confirmed:
 
-1. **Member parser picks the wrong term.** `congressService.getMember` reads `m.terms?.item?.[0] ?? m.terms?.[0]`. The live API returns `terms` as a plain array starting in 1987, so we use Pelosi's first term — `partyName` is undefined, `chamber` becomes `"House of Representatives"` (which `chamberLabel` doesn't match), district falls back to an old value, etc. Result: party badge, chamber, district line, and gauge label all look wrong or empty.
-2. **Phone/website/twitter never get populated.** Real phone is at `member.addressInformation.phoneNumber`; the service hard-codes `phone: null, twitter: null`. So Contact buttons are disabled.
-3. **Committees aren't fetched.** Congress.gov returns committees from a separate endpoint, not on member-detail. Service maps `m.committees` which doesn't exist → "Not available."
-4. **Census + FEC calls fail silently** because they receive `state = "California"` (full name) instead of `"CA"`, and `chamber = "House of Representatives"` instead of `"House"`. The proxies expect 2-letter codes.
-5. **Floor votes are demo-only.** `recentVotes` derives from `demoRepId`. The standalone `/repiq/:bioguideId` page never sets `demoRepId`, so the Votes tab always shows the "available in full profile" placeholder. The `votes_live` table (which already powers Discover) is never queried here.
-6. **No bill expansion, no reactions, no comments, no link to VerdictCard** — these have never been wired on RepIQ.
+### 1. Leader of the Day has no real data
+`daily-discovery` builds the leader from `votes_live`, but every row in `votes_live` has `bioguide_id = NULL` (22,980 rows, all null) — the ingester only stores **roll-call summaries**, not per-member votes. So the leader always falls back to the "Spotlight unavailable" placeholder with an empty photo. Today's cached payload literally contains `"Spotlight unavailable"`.
 
-## What we'll build
+Topic of the Day is partially working (it grabbed a real bill title), but its summary/source are fine — the perceived "struggle" is that the leader card next to it looks broken.
 
-A single, rich RepIQ experience used by both entry points (`/repiq/:bioguideId` full page and the bottom-sheet modal in the demo app).
+### 2. The card doesn't fit
+`LeaderOfTheDay` uses a fixed `200px` photo column and unbounded `recentActions` strings (up to ~95 chars) inside a flex column with no `min-w-0`. In the 902×1212 demo frame that's still cramped, and on the real mobile preview (375px) it overflows. Topic title can also be long enough (e.g. "Social Security Child Protection Act of 2025") to push past the card.
 
-### 1. Fix the member parser (`src/services/congressService.ts`)
-- Pick the **current** term: prefer `terms` entries where `endYear` is null/future, else the max `startYear`.
-- Map `partyName` from `term.partyName` → fallback to last `partyHistory[]` entry.
-- Normalize chamber: `"House of Representatives" → "House"`, `"Senate" → "Senate"`.
-- Normalize state to 2-letter code via `term.stateCode`, fallback to a small full-name → code map.
-- Pull `phone` from `addressInformation.phoneNumber`.
-- Add a second call to `/congress-api?endpoint=member-committees&memberId=…` (extend the edge function if needed) and merge committees.
-- Twitter handle: best-effort scrape from `m.officialWebsiteUrl` → leave null if unknown (button stays disabled, not broken).
+---
 
-### 2. New `getRepFloorVotes(bioguideId)` service (`src/services/votesService.ts`)
-Reads from `votes_live` (already public). Returns last N votes for the rep with full bill metadata (`bill_number`, `bill_title`, `bill_summary`, `category`, `vote_date`, `rep_vote`, `yea_count`, `nay_count`, `result`, `congress`).
+# Plan
 
-### 3. RepIQ Votes tab — expandable bill rows with reactions
-New `RepVoteRow` component:
-- Collapsed: vote chip (Yea/Nay/Present), bill number + short title, date.
-- Expanded: full `bill_summary`, category badge, final tally, "View full bill" → `/bill/:billId` (existing VerdictCard route), and a **Reactions** strip (Agree / Disagree / 👍 Like) backed by a new `bill_reactions` table, plus a **Comments** count → opens an inline thread component backed by a new `bill_comments` table.
+## A. Real Leader of the Day (edge function)
 
-Tables (migration, with grants + RLS):
-- `bill_reactions(user_id, bill_id, kind enum 'agree'|'disagree'|'like', created_at)` — unique `(user_id, bill_id, kind)`. Public SELECT counts via aggregate view; insert/delete requires auth.
-- `bill_comments(id, bill_id, user_id, body, created_at)` — public SELECT, auth INSERT, owner DELETE.
-- Both `ALTER PUBLICATION supabase_realtime ADD TABLE …` so counts update live.
+Edit `supabase/functions/daily-discovery/index.ts`:
 
-Unauthenticated users see counts and a "Sign in to react" hint (no auth wall — fits the public-app posture).
+1. After picking the trending bill from `votes_live` (already works), call Congress.gov for that bill's sponsor:
+   - `GET https://api.congress.gov/v3/bill/{congress}/{type}/{number}?api_key=...`
+   - Read `bill.sponsors[0]` → `bioguideId`, `fullName`, `party`, `state`, `district`.
+2. Build `leaderOfDay` from that sponsor:
+   - `photo`: `https://bioguide.congress.gov/bioguide/photo/{first letter}/{bioguideId}.jpg`
+   - `title`: `"U.S. Senator"` if `bill.originChamber === "Senate"` else `"U.S. Representative"`
+   - `recentActions`: 3 short bullets — `"Sponsored {bill_number}"`, `"Voted {result} on roll call"`, plus a second recent bill from same sponsor via `/member/{bioguideId}/sponsored-legislation?limit=2` (best-effort, swallow failures).
+3. If sponsor lookup fails, fall back to a curated list of well-known current members (Schumer, Johnson, Jeffries, Thune) so the spotlight is never empty.
+4. Bust stale cache: change the cache key to `daily-discovery:v2:{date}` so today's bad payload is ignored.
 
-### 4. RepIQPage upgrade (`src/pages/RepIQPage.tsx`)
-- Render a real page layout (hero header with photo / name / party / chamber / state-district, follow button, share button) — not a centered modal overlay.
-- Tabs: Overview (gauge, district, committees, finance), Votes (the new expandable list), Contact.
-- Reuse the same building blocks as the modal so visuals match.
-- SEO: set `<title>` and meta description per member.
+## B. Layout fixes (frontend)
 
-### 5. RepIQModal alignment
-- Swap demo-only `recentVotes` for `getRepFloorVotes(bioguideId)` when a `bioguideId` exists, falling back to the demo data when only `demoRepId` is set (preserves the marketing demo).
-- Use the same `RepVoteRow` so expand + reactions work in the modal too.
-- Re-enable Contact buttons now that phone/website populate.
+Edit `src/demo/components/discover/LeaderOfTheDay.tsx`:
+- Shrink photo column to `140px` on `sm:` and add `sm:grid-cols-[140px_minmax(0,1fr)]` so the text column can shrink.
+- Add `min-w-0` to the text flex column.
+- `line-clamp-2` on each `recentActions` `<li>`; wrap name in `break-words`.
+- Buttons wrap already; reduce padding so they sit on one row at narrow widths.
 
-### 6. Discover → Leader of the Day
-No change to the linking flow (it already routes to `/repiq/:bioguideId`); it just starts showing real content once the page is rebuilt.
+Edit `src/demo/components/discover/TopicOfTheDay.tsx`:
+- Add `break-words` and reduce `text-2xl` → `text-xl` so long bill titles don't overflow.
+- `line-clamp-2` on post snippets is already present; keep.
 
-## Technical notes
-- New edge-function endpoint: `congress-api?endpoint=member-committees&memberId=…` proxying `https://api.congress.gov/v3/member/{id}/committee-assignments` (24h cache via `api_cache`).
-- New tables both add `service_role` full grants, `authenticated` insert/update/delete-own, `anon` SELECT (for public counts/comments display).
-- Reactions stored individually so realtime channel can broadcast deltas; counts derived via a `bill_reaction_counts` view (`security_invoker=true`).
-- Verdict navigation: existing `/bill/:id` route is reused; if a `bill_id` from `votes_live` doesn't match a slug we already know, fall back to opening Congress.gov in the in-app browser sheet.
-- Memory rules: new tables follow the existing public-read / auth-write pattern documented in security memory.
+No other components or business logic change.
 
 ## Out of scope
-- Changing the Discover layout.
-- New brand colors or fonts.
-- Backfilling `votes_live` (uses whatever the existing cron has stored).
-- Rate limiting (per project policy).
+- Backfilling per-member rows into `votes_live` (separate ingest job).
+- Redesigning Discover or changing the brand palette.
+- Auth-gated quiz status.
+
+## Technical notes
+- New env used: existing `API_DATA_GOV_KEY` (already a project secret) for the Congress.gov call.
+- Cache TTL stays at 60 minutes.
+- Sponsor lookup is one extra HTTP call per cache miss (once an hour), so no rate-limit risk.
