@@ -1,77 +1,65 @@
-# Discover Page Rebuild — Plan
+## Why RepIQ looks empty today (audit)
 
-Replaces the current `DiscoverScreen` (local-news-by-ZIP) with a 5-section daily discovery layout. Local-news-by-ZIP moves to a secondary screen so we don't lose the feature (confirm below if you'd rather delete it).
+After re-checking the Congress edge function response and the data layer, the page is rendering correctly — but the parsers and data sources behind it have drifted:
 
-## Open questions before build
-1. **Replace or keep ZIP local-news search?** Spec doesn't mention it. Default: move it under the new Discover as a collapsed sub-section "Local news near you" beneath the Civic Feed.
-2. **Quiz destination.** There is no `QuizHub` route today. Quiz UI lives in `src/feed/screens/QuizScreens.tsx`. Default: add a `/quiz?topic=<slug>` route that mounts those screens filtered by topic.
-3. **Topic source of truth.** Default: edge function picks daily topic from (a) top trending Congress vote, else (b) most-liked civic feed post tag, else (c) top news cluster.
-4. **Leader of the Day source.** Default: highest "activity score" in last 30 days = sponsored bill + vote count + civic feed mentions, restricted to Congress (uses existing `congress-api`).
+1. **Member parser picks the wrong term.** `congressService.getMember` reads `m.terms?.item?.[0] ?? m.terms?.[0]`. The live API returns `terms` as a plain array starting in 1987, so we use Pelosi's first term — `partyName` is undefined, `chamber` becomes `"House of Representatives"` (which `chamberLabel` doesn't match), district falls back to an old value, etc. Result: party badge, chamber, district line, and gauge label all look wrong or empty.
+2. **Phone/website/twitter never get populated.** Real phone is at `member.addressInformation.phoneNumber`; the service hard-codes `phone: null, twitter: null`. So Contact buttons are disabled.
+3. **Committees aren't fetched.** Congress.gov returns committees from a separate endpoint, not on member-detail. Service maps `m.committees` which doesn't exist → "Not available."
+4. **Census + FEC calls fail silently** because they receive `state = "California"` (full name) instead of `"CA"`, and `chamber = "House of Representatives"` instead of `"House"`. The proxies expect 2-letter codes.
+5. **Floor votes are demo-only.** `recentVotes` derives from `demoRepId`. The standalone `/repiq/:bioguideId` page never sets `demoRepId`, so the Votes tab always shows the "available in full profile" placeholder. The `votes_live` table (which already powers Discover) is never queried here.
+6. **No bill expansion, no reactions, no comments, no link to VerdictCard** — these have never been wired on RepIQ.
 
----
+## What we'll build
 
-## File-level changes
+A single, rich RepIQ experience used by both entry points (`/repiq/:bioguideId` full page and the bottom-sheet modal in the demo app).
 
-### New components (`src/demo/components/discover/`)
-- `LiveNewsTicker.tsx` — horizontal auto-scrolling marquee. Pauses on hover. 8s interval advances index; CSS translate animation between items. Uses `smartFetch` cache key `discover:ticker` TTL 30 min.
-- `TopicOfTheDay.tsx` — card with header (calendar + date), Playfair title, "Trending from {source}" subtitle, 2–3 sentence summary, embedded list of 3 most recent civic feed posts tagged with the topic (reuses `PostCard` in compact mode), CTA `Take the Quiz`. Renders `You scored X/10 — Retake?` when `userQuizStatus.hasQuizzedToday`.
-- `LeaderOfTheDay.tsx` — hero card: 200×200 rounded photo left, name/title/state right, party badge top-right, 3 bullet "Notable recent action" rows, CTAs `View Record` (outline) + `Take Quiz` (filled). Navy→transparent gradient overlay on the photo column.
-- `QuizOfferCTA.tsx` — banner with #1D6FE8 left border, dynamic copy `{leader.name} challenged you to learn about {topic.title}`, `Start Quiz` button. Hidden when `hasQuizzedToday`.
+### 1. Fix the member parser (`src/services/congressService.ts`)
+- Pick the **current** term: prefer `terms` entries where `endYear` is null/future, else the max `startYear`.
+- Map `partyName` from `term.partyName` → fallback to last `partyHistory[]` entry.
+- Normalize chamber: `"House of Representatives" → "House"`, `"Senate" → "Senate"`.
+- Normalize state to 2-letter code via `term.stateCode`, fallback to a small full-name → code map.
+- Pull `phone` from `addressInformation.phoneNumber`.
+- Add a second call to `/congress-api?endpoint=member-committees&memberId=…` (extend the edge function if needed) and merge committees.
+- Twitter handle: best-effort scrape from `m.officialWebsiteUrl` → leave null if unknown (button stays disabled, not broken).
 
-### Rewritten screen
-- `src/demo/screens/DiscoverScreen.tsx` — replaces ZIP search with the 5-stack layout. Single `useQuery` to `daily-discovery`. Skeletons per section. Scroll container keeps existing `registerScrollContainer("discover", ref)` so the tab-bar "scroll-to-top" still works.
+### 2. New `getRepFloorVotes(bioguideId)` service (`src/services/votesService.ts`)
+Reads from `votes_live` (already public). Returns last N votes for the rep with full bill metadata (`bill_number`, `bill_title`, `bill_summary`, `category`, `vote_date`, `rep_vote`, `yea_count`, `nay_count`, `result`, `congress`).
 
-### Civic Feed reuse
-- New helper `sortFeedByTopic(posts, topicTag)` in `src/feed/data.ts` — promotes topic-tagged posts to top, then existing `sortFeed` for the rest. Used by the bottom Civic Feed section embedded in Discover (reuses `PostCard`).
+### 3. RepIQ Votes tab — expandable bill rows with reactions
+New `RepVoteRow` component:
+- Collapsed: vote chip (Yea/Nay/Present), bill number + short title, date.
+- Expanded: full `bill_summary`, category badge, final tally, "View full bill" → `/bill/:billId` (existing VerdictCard route), and a **Reactions** strip (Agree / Disagree / 👍 Like) backed by a new `bill_reactions` table, plus a **Comments** count → opens an inline thread component backed by a new `bill_comments` table.
 
-### Routing
-- `src/App.tsx`: add `<Route path="/quiz" element={<QuizPage />} />` that mounts the existing quiz screens with `?topic=` filter. `View Record` navigates to `/repiq/:bioguideId` (existing).
+Tables (migration, with grants + RLS):
+- `bill_reactions(user_id, bill_id, kind enum 'agree'|'disagree'|'like', created_at)` — unique `(user_id, bill_id, kind)`. Public SELECT counts via aggregate view; insert/delete requires auth.
+- `bill_comments(id, bill_id, user_id, body, created_at)` — public SELECT, auth INSERT, owner DELETE.
+- Both `ALTER PUBLICATION supabase_realtime ADD TABLE …` so counts update live.
 
-### Edge functions (new)
-- `supabase/functions/daily-discovery/index.ts` — orchestrator. Returns:
-  ```ts
-  {
-    newsHeadlines: { id, source, sourceIcon, title, url, publishedAt }[],
-    topicOfDay:   { slug, title, summary, source, trendingScore },
-    leaderOfDay:  { bioguideId, name, title, state, party, photo, recentActions: string[] },
-    userQuizStatus: { hasQuizzedToday: boolean, score: number | null }
-  }
-  ```
-  Internally calls existing `news-api`/`newsdata-api`, `congress-api`, and queries `user_quiz_attempts` for `auth.uid()` (if JWT present; otherwise returns `hasQuizzedToday:false`). Cached server-side in `api_cache` with key `daily-discovery:YYYY-MM-DD`, TTL 60 min.
-- `supabase/functions/news-ticker/index.ts` — lightweight wrapper over `news-api` returning top 15 headlines. Cached in `api_cache` key `news-ticker` TTL 30 min.
+Unauthenticated users see counts and a "Sign in to react" hint (no auth wall — fits the public-app posture).
 
-Both use `corsHeaders` from `npm:@supabase/supabase-js@2/cors`. No new secrets required (reuses `NEWSAPI_KEY`, `API_DATA_GOV_KEY`).
+### 4. RepIQPage upgrade (`src/pages/RepIQPage.tsx`)
+- Render a real page layout (hero header with photo / name / party / chamber / state-district, follow button, share button) — not a centered modal overlay.
+- Tabs: Overview (gauge, district, committees, finance), Votes (the new expandable list), Contact.
+- Reuse the same building blocks as the modal so visuals match.
+- SEO: set `<title>` and meta description per member.
 
-### Client cache
-- Reuse `smartFetch` from `src/lib/smartFetch.ts`. Add TTL entries in `src/lib/ttl.ts`:
-  - `DISCOVERY_DAILY: 60`
-  - `NEWS_TICKER: 30`
+### 5. RepIQModal alignment
+- Swap demo-only `recentVotes` for `getRepFloorVotes(bioguideId)` when a `bioguideId` exists, falling back to the demo data when only `demoRepId` is set (preserves the marketing demo).
+- Use the same `RepVoteRow` so expand + reactions work in the modal too.
+- Re-enable Contact buttons now that phone/website populate.
 
----
+### 6. Discover → Leader of the Day
+No change to the linking flow (it already routes to `/repiq/:bioguideId`); it just starts showing real content once the page is rebuilt.
 
-## Layout / style
+## Technical notes
+- New edge-function endpoint: `congress-api?endpoint=member-committees&memberId=…` proxying `https://api.congress.gov/v3/member/{id}/committee-assignments` (24h cache via `api_cache`).
+- New tables both add `service_role` full grants, `authenticated` insert/update/delete-own, `anon` SELECT (for public counts/comments display).
+- Reactions stored individually so realtime channel can broadcast deltas; counts derived via a `bill_reaction_counts` view (`security_invoker=true`).
+- Verdict navigation: existing `/bill/:id` route is reused; if a `bill_id` from `votes_live` doesn't match a slug we already know, fall back to opening Congress.gov in the in-app browser sheet.
+- Memory rules: new tables follow the existing public-read / auth-write pattern documented in security memory.
 
-- Container: `bg-[#0A0E1A] text-foreground`, vertical stack, `gap-4`, `px-4 md:px-8`, `pb-24`.
-- Ticker pinned to top inside scroll container, `bg-[#111827] border-l-2 border-[#1D6FE8] h-10`.
-- Cards: `bg-[#111827] border border-[#1E2D45] rounded-2xl p-5`, hover `hover:opacity-95 hover:scale-[1.005] transition`.
-- Typography: existing `font-display` (Playfair) for titles; `font-sans` (DM Sans) for body. No new tokens.
-- Responsive: stack everything; on `md:` apply `max-w-2xl mx-auto`. Leader card spans full width on mobile, 2-col (`grid-cols-[200px_1fr]`) on `sm:`.
-
-## Interactions
-- Ticker headline click → `window.open(url, "_blank", "noopener")`.
-- Topic CTA → `navigate('/quiz?topic=' + topic.slug)`.
-- Leader "View Record" → `navigate('/repiq/' + leader.bioguideId)`; "Take Quiz" → same `/quiz` route with topic filter.
-- Quiz banner button → `/quiz?topic=...`.
-- Civic feed posts: unchanged `PostCard` interactions.
-
-## Verification
-- `/demo` Discover tab: 5 sections render, ticker auto-advances every 8s, click opens new tab.
-- Network: only `*.supabase.co/functions/v1/daily-discovery` and `/news-ticker` calls; no direct third-party hosts.
-- Console: `[cache] hit (memory|local|db) key=discover:daily` on second visit within an hour.
-- Quiz state: after submitting `/quiz`, returning to Discover shows "You scored X/10" and hides the QuizOfferCTA.
-- Mobile (375px): single column, 16px padding, no horizontal scroll except ticker.
-
-## Not in scope
-- Adding new colors/fonts.
-- Backfilling historical topics.
-- Changing the existing Feed tab.
+## Out of scope
+- Changing the Discover layout.
+- New brand colors or fonts.
+- Backfilling `votes_live` (uses whatever the existing cron has stored).
+- Rate limiting (per project policy).

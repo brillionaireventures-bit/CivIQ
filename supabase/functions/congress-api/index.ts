@@ -8,6 +8,7 @@ const ALLOWED_ENDPOINTS = new Set([
   "bills",
   "sponsored-legislation",
   "member-detail",
+  "member-committees",
   "bill-summaries",
   "house-votes",
   "house-vote-members",
@@ -119,6 +120,15 @@ Deno.serve(async (req) => {
           );
         }
         path = `/member/${encodeURIComponent(memberId)}?format=json`;
+        break;
+      case "member-committees":
+        if (!memberId) {
+          return new Response(
+            JSON.stringify({ error: "memberId is required for member-committees" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+        path = `/member/${encodeURIComponent(memberId)}/committee-assignments?format=json`;
         break;
       case "bill-summaries":
         if (!congress || !billType || !billNumber) {

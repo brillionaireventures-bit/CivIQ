@@ -35,6 +35,57 @@ export type Database = {
         }
         Relationships: []
       }
+      bill_comments: {
+        Row: {
+          author_name: string | null
+          bill_id: string
+          body: string
+          created_at: string
+          device_id: string
+          id: string
+        }
+        Insert: {
+          author_name?: string | null
+          bill_id: string
+          body: string
+          created_at?: string
+          device_id: string
+          id?: string
+        }
+        Update: {
+          author_name?: string | null
+          bill_id?: string
+          body?: string
+          created_at?: string
+          device_id?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      bill_reactions: {
+        Row: {
+          bill_id: string
+          created_at: string
+          device_id: string
+          id: string
+          kind: string
+        }
+        Insert: {
+          bill_id: string
+          created_at?: string
+          device_id: string
+          id?: string
+          kind: string
+        }
+        Update: {
+          bill_id?: string
+          created_at?: string
+          device_id?: string
+          id?: string
+          kind?: string
+        }
+        Relationships: []
+      }
       emails: {
         Row: {
           created_at: string
