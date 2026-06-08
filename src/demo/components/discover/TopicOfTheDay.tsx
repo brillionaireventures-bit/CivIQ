@@ -48,7 +48,7 @@ export const TopicOfTheDay = ({
       </div>
 
       <h2
-        className="mt-2 text-2xl leading-tight"
+        className="mt-2 break-words text-xl leading-tight"
         style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, color: "#F9FAFB" }}
       >
         {topic.title}
