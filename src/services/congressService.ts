@@ -106,7 +106,7 @@ export async function getMember(bioguideId: string): Promise<MemberDetail | null
     const stateRaw = term.stateCode ?? term.stateName ?? m.state ?? "";
     const chamberRaw = term.chamber ?? m.chamber ?? "";
     const phone = m.addressInformation?.phoneNumber ?? null;
-    const committees = await fetchCommittees(bioguideId);
+    const committees = await fetchCommittees(m);
     return {
       bioguideId,
       name: m.directOrderName ?? m.invertedOrderName ?? m.name ?? "Member",
