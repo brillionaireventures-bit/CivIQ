@@ -93,7 +93,7 @@ export const LeaderOfTheDay = ({ leader, topicSlug }: { leader: LeaderOfDay; top
                 style={{ color: "#D1D5DB", fontFamily: "'DM Sans', sans-serif" }}
               >
                 <span style={{ color: "#1D6FE8" }}>▸</span>
-                <span className="flex-1">{a}</span>
+                <span className="line-clamp-2 min-w-0 flex-1">{a}</span>
               </li>
             ))}
           </ul>
