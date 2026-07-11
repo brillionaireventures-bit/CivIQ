@@ -43,7 +43,14 @@ export async function toggleReaction(billId: string, kind: ReactionKind): Promis
     .eq("kind", kind)
     .maybeSingle();
   if (existing) {
-    await supabase.from("bill_reactions").delete().eq("id", (existing as { id: string }).id);
+    await (supabase.rpc as unknown as (
+      fn: string,
+      args: Record<string, unknown>,
+    ) => Promise<unknown>)("remove_bill_reaction", {
+      _bill_id: billId,
+      _device_id: device,
+      _kind: kind,
+    });
   } else {
     await supabase.from("bill_reactions").insert({ bill_id: billId, device_id: device, kind });
   }

@@ -585,6 +585,10 @@ export type Database = {
           points: number
         }[]
       }
+      remove_bill_reaction: {
+        Args: { _bill_id: string; _device_id: string; _kind: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
