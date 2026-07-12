@@ -1,11 +1,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 
-const API_KEY = Deno.env.get('API_DATA_GOV_KEY')!
 const BASE = 'https://api.congress.gov/v3'
 
-async function getJson(url: string) {
-  const u = url.includes('?') ? `${url}&api_key=${API_KEY}&format=json` : `${url}?api_key=${API_KEY}&format=json`
+async function getJson(url: string, apiKey: string) {
+  const u = url.includes('?') ? `${url}&api_key=${apiKey}&format=json` : `${url}?api_key=${apiKey}&format=json`
   const r = await fetch(u, { headers: { Accept: 'application/json' } })
   if (!r.ok) throw new Error(`${url} -> ${r.status}`)
   return r.json()
@@ -28,6 +27,14 @@ Deno.serve(async (req) => {
 
 
 
+  const apiKey = Deno.env.get('API_DATA_GOV_KEY')
+  if (!apiKey) {
+    return new Response(JSON.stringify({ error: 'API_DATA_GOV_KEY not configured' }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
+  }
+
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
@@ -36,7 +43,7 @@ Deno.serve(async (req) => {
   const summary: any = { processed: 0, inserted: 0, errors: [] as string[] }
 
   try {
-    const list = await getJson(`${BASE}/house-vote?limit=20&sort=updateDate+desc`)
+    const list = await getJson(`${BASE}/house-vote?limit=20&sort=updateDate+desc`, apiKey)
     const votes: any[] = list?.houseRollCallVotes ?? []
 
     const rows: any[] = []
@@ -58,7 +65,7 @@ Deno.serve(async (req) => {
             const t = v.legislationType.toLowerCase()
             const map: Record<string, string> = { hr: 'hr', s: 's', hjres: 'hjres', sjres: 'sjres', hconres: 'hconres', sconres: 'sconres', hres: 'hres', sres: 'sres' }
             const slug = map[t] ?? t
-            const billJson = await getJson(`${BASE}/bill/${congress}/${slug}/${v.legislationNumber}`)
+            const billJson = await getJson(`${BASE}/bill/${congress}/${slug}/${v.legislationNumber}`, apiKey)
             billTitle = billJson?.bill?.title ?? null
           } catch { /* non-fatal */ }
         }

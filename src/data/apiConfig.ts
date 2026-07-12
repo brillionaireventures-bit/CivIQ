@@ -1,8 +1,10 @@
 // Frontend config for the Congress API.
-// The api.data.gov key lives in the backend (Lovable Cloud secret: API_DATA_GOV_KEY)
+// The api.data.gov key lives in the backend (API_DATA_GOV_KEY Supabase secret)
 // and is used by the `congress-api` edge function. The browser never sees it.
 
 import { supabase } from "@/integrations/supabase/client";
+import { smartFetch } from "@/lib/smartFetch";
+import { TTL } from "@/lib/ttl";
 
 export const API_CONFIG = {
   EDGE_FUNCTION: "congress-api",
@@ -109,47 +111,48 @@ interface LegislatorsCurrentEntry {
 }
 
 export async function fetchAllMembers(): Promise<CongressMember[]> {
-  const cacheKey = "members:all:v1";
-  const cached = cacheGet<CongressMember[]>(cacheKey);
-  if (cached && cached.length > 100) return cached;
   try {
-    const r = await fetch(
-      "https://unitedstates.github.io/congress-legislators/legislators-current.json",
+    return await smartFetch<CongressMember[]>(
+      "members:all:v1",
+      async () => {
+        const { data, error } = await supabase.functions.invoke("legislators-current", {
+          method: "GET",
+        });
+        if (error) throw error;
+        const arr = (data as LegislatorsCurrentEntry[]) ?? [];
+        return arr
+          .map((l) => {
+            const term = l.terms?.[l.terms.length - 1];
+            if (!term || !term.state || !term.type) return null;
+            const bio = l.id?.bioguide;
+            if (!bio) return null;
+            const name =
+              l.name?.official_full ||
+              `${l.name?.first ?? ""} ${l.name?.last ?? ""}`.trim() ||
+              "Unknown";
+            const party =
+              term.party === "Democrat"
+                ? "Democratic"
+                : term.party === "Republican"
+                  ? "Republican"
+                  : term.party ?? "Independent";
+            const chamber = term.type === "sen" ? "Senate" : "House";
+            return {
+              bioguideId: bio,
+              name,
+              state: term.state.toUpperCase(),
+              district: term.type === "rep" ? term.district : undefined,
+              partyName: party,
+              terms: { item: [{ chamber }] },
+              depiction: {
+                imageUrl: `https://unitedstates.github.io/images/congress/225x275/${bio}.jpg`,
+              },
+            } satisfies CongressMember;
+          })
+          .filter((m): m is NonNullable<typeof m> => m !== null);
+      },
+      TTL.WORLD_LEADERS,
     );
-    if (!r.ok) throw new Error(`legislators ${r.status}`);
-    const arr = (await r.json()) as LegislatorsCurrentEntry[];
-    const members: CongressMember[] = arr
-      .map((l) => {
-        const term = l.terms?.[l.terms.length - 1];
-        if (!term || !term.state || !term.type) return null;
-        const bio = l.id?.bioguide;
-        if (!bio) return null;
-        const name =
-          l.name?.official_full ||
-          `${l.name?.first ?? ""} ${l.name?.last ?? ""}`.trim() ||
-          "Unknown";
-        const party =
-          term.party === "Democrat"
-            ? "Democratic"
-            : term.party === "Republican"
-              ? "Republican"
-              : term.party ?? "Independent";
-        const chamber = term.type === "sen" ? "Senate" : "House";
-        return {
-          bioguideId: bio,
-          name,
-          state: term.state.toUpperCase(),
-          district: term.type === "rep" ? term.district : undefined,
-          partyName: party,
-          terms: { item: [{ chamber }] },
-          depiction: {
-            imageUrl: `https://unitedstates.github.io/images/congress/225x275/${bio}.jpg`,
-          },
-        } satisfies CongressMember;
-      })
-      .filter((m): m is NonNullable<typeof m> => m !== null);
-    cacheSet(cacheKey, members);
-    return members;
   } catch (err) {
     console.error("fetchAllMembers error:", err);
     return [];
@@ -463,21 +466,22 @@ export interface LegiScanMasterBill {
 }
 
 export async function fetchLegiScanMasterList(state = "US"): Promise<LegiScanMasterBill[]> {
-  const cacheKey = `legiscan:masterlist:${state}`;
-  const cached = cacheGet<LegiScanMasterBill[]>(cacheKey);
-  if (cached) return cached;
   try {
-    const { data, error } = await supabase.functions.invoke(
-      `legiscan-api?op=getMasterList&state=${encodeURIComponent(state)}`,
-      { method: "GET" },
+    return await smartFetch<LegiScanMasterBill[]>(
+      `legiscan:masterlist:${state}`,
+      async () => {
+        const { data, error } = await supabase.functions.invoke(
+          `legiscan-api?op=getMasterList&state=${encodeURIComponent(state)}`,
+          { method: "GET" },
+        );
+        if (error) throw error;
+        const ml = (data as { masterlist?: Record<string, LegiScanMasterBill> }).masterlist ?? {};
+        return Object.entries(ml)
+          .filter(([k]) => k !== "session")
+          .map(([, v]) => v);
+      },
+      TTL.BILL_DETAILS,
     );
-    if (error) throw error;
-    const ml = (data as { masterlist?: Record<string, LegiScanMasterBill> }).masterlist ?? {};
-    const bills = Object.entries(ml)
-      .filter(([k]) => k !== "session")
-      .map(([, v]) => v);
-    cacheSet(cacheKey, bills);
-    return bills;
   } catch (err) {
     console.error("fetchLegiScanMasterList error:", err, { state });
     return [];
@@ -485,18 +489,19 @@ export async function fetchLegiScanMasterList(state = "US"): Promise<LegiScanMas
 }
 
 export async function fetchRollCall(rollCallId: number | string): Promise<unknown | null> {
-  const cacheKey = `legiscan:rollcall:${rollCallId}`;
-  const cached = cacheGet<unknown>(cacheKey);
-  if (cached) return cached;
   try {
-    const { data, error } = await supabase.functions.invoke(
-      `legiscan-api?op=getRollCall&id=${encodeURIComponent(String(rollCallId))}`,
-      { method: "GET" },
+    return await smartFetch<unknown | null>(
+      `legiscan:rollcall:${rollCallId}`,
+      async () => {
+        const { data, error } = await supabase.functions.invoke(
+          `legiscan-api?op=getRollCall&id=${encodeURIComponent(String(rollCallId))}`,
+          { method: "GET" },
+        );
+        if (error) throw error;
+        return (data as { roll_call?: unknown }).roll_call ?? null;
+      },
+      TTL.BILL_DETAILS,
     );
-    if (error) throw error;
-    const rc = (data as { roll_call?: unknown }).roll_call ?? null;
-    if (rc) cacheSet(cacheKey, rc);
-    return rc;
   } catch (err) {
     console.error("fetchRollCall error:", err, { rollCallId });
     return null;
@@ -779,25 +784,24 @@ export async function fetchRecentVotesForMember(
   state: string,
   limit = 10,
 ): Promise<VoteRecord[]> {
-  const cacheKey = `votes:${bioguideId}:v1`;
-  const cached = cacheGet<VoteRecord[]>(cacheKey);
-  if (cached && cached.length > 0) return cached;
-
-  let votes: VoteRecord[] = [];
-  try {
-    votes = await fetchVotesFromCongressGov(bioguideId, chamber, limit);
-  } catch (err) {
-    console.error("Congress.gov votes failed:", err);
-  }
-
-  if (votes.length < 3) {
-    console.info(`Falling back to LegisCan for ${bioguideId} (got ${votes.length} from Congress.gov)`);
-    const fallback = await fetchVotesFromLegiScan(memberName, state, chamber, limit);
-    if (fallback.length > votes.length) votes = fallback;
-  }
-
-  if (votes.length > 0) cacheSet(cacheKey, votes, 60 * 60 * 1000); // 1h
-  return votes;
+  return smartFetch<VoteRecord[]>(
+    `votes:${bioguideId}:v1`,
+    async () => {
+      let votes: VoteRecord[] = [];
+      try {
+        votes = await fetchVotesFromCongressGov(bioguideId, chamber, limit);
+      } catch (err) {
+        console.error("Congress.gov votes failed:", err);
+      }
+      if (votes.length < 3) {
+        console.info(`Falling back to LegiScan for ${bioguideId} (got ${votes.length} from Congress.gov)`);
+        const fallback = await fetchVotesFromLegiScan(memberName, state, chamber, limit);
+        if (fallback.length > votes.length) votes = fallback;
+      }
+      return votes;
+    },
+    TTL.VOTE_RECORDS,
+  );
 }
 
 // ============================================================

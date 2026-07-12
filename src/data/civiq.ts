@@ -1,8 +1,8 @@
 // CivIQ demo data — curated, realistic, nonpartisan.
 // Note: representatives, votes, bills, and news are illustrative for the demo experience.
 
-import repNikemaWilliams from "@/assets/reps/716dbacf-54ad-455c-9929-174cb1806917.jpg";
-import repWarnock from "@/assets/reps/9f86b32c-b047-4e31-8243-eb5db3d194f6.jpg";
+import repNikemaWilliams from "@/assets/reps/716dbacf-54ad-455c-9929-174cb1806917.webp";
+import repWarnock from "@/assets/reps/9f86b32c-b047-4e31-8243-eb5db3d194f6.webp";
 import repOssoff from "@/assets/reps/13d71d9d-4911-4fbd-8f9e-59871e9f258d.jpg";
 import repGreene from "@/assets/reps/7f5a5d00-f4c1-446a-a4e4-7183b48e432b.jpg";
 import repSalazar from "@/assets/reps/e7df497e-ffaa-49ce-946a-ba66ebe5a72c.jpg";
