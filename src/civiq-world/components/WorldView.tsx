@@ -1,146 +1,171 @@
-import React, { useState, useCallback } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import type mapboxgl from "mapbox-gl";
 import { WorldMap } from "./WorldMap";
-import { CountryPanel } from "./CountryPanel";
 import { COUNTRY_DATA } from "../data/countries";
 import { prefetchWorldLeaders } from "../lib/api";
+import { PanelManagerProvider, usePanels } from "@/components/world/PanelManager";
+import { CountryPanelOverlay } from "@/components/world/CountryPanelOverlay";
+import { RepIQCard } from "@/components/world/RepIQCard";
+import { ZipDrillBar } from "@/components/world/ZipDrillBar";
+import { useIsMobile } from "@/hooks/use-mobile";
 
-export const WorldView: React.FC = () => {
-  const [selectedCode, setSelectedCode] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+const BORDER = "#1E2D45";
+const ACCENT = "#1D6FE8";
+const MUTED = "#8899BB";
+const TEXT = "#F9FAFB";
+const GLASS = "rgba(17,24,39,0.85)";
 
-  const handleSelectCountry = useCallback((code: string) => {
-    setSelectedCode(prev => prev === code ? null : code);
-  }, []);
+const WorldViewInner: React.FC = () => {
+  const { country, rep, anyOpen, openCountry, closeCountry } = usePanels();
+  const [search, setSearch] = useState("");
+  const [showQuick, setShowQuick] = useState(false);
+  const mapRef = useRef<mapboxgl.Map | null>(null);
+  const isMobile = useIsMobile();
 
-  const selectedCountry = selectedCode ? COUNTRY_DATA[selectedCode] : null;
+  const handleMapReady = useCallback((m: mapboxgl.Map) => { mapRef.current = m; }, []);
 
-  // Filter countries by search
-  const filteredCodes = searchQuery
-    ? Object.values(COUNTRY_DATA).filter(c =>
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.region.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.capital.toLowerCase().includes(searchQuery.toLowerCase())
-      ).map(c => c.code)
-    : [];
+  const handleSelect = useCallback((code: string) => {
+    const c = COUNTRY_DATA[code];
+    if (!c) return;
+    openCountry(c);
+    const map = mapRef.current;
+    if (map) map.flyTo({ center: [c.lng, c.lat], zoom: 3.2, duration: 1400 });
+  }, [openCountry]);
+
+  const filtered = useMemo(() => {
+    if (!search.trim()) return [] as string[];
+    const q = search.toLowerCase();
+    return Object.values(COUNTRY_DATA)
+      .filter((c) => c.name.toLowerCase().includes(q) || c.region.toLowerCase().includes(q) || c.capital.toLowerCase().includes(q))
+      .map((c) => c.code);
+  }, [search]);
+
+  const resetView = () => {
+    mapRef.current?.flyTo({ center: [0, 20], zoom: 1.4, duration: 1200 });
+  };
 
   return (
-    <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", background: "#0a0e1a" }}>
-      {/* Top bar */}
-      <div style={{ padding: "12px 20px", borderBottom: "1px solid rgba(184,148,60,0.1)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexShrink: 0 }}>
-        <div>
-          <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 8, color: "#b8943c", letterSpacing: "0.3em", textTransform: "uppercase", marginBottom: 2 }}>
-            CivIQ · Global Intelligence
-          </div>
-          <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: 20, fontWeight: 900, color: "#f0d878", margin: 0, lineHeight: 1 }}>
-            World Leaders & Affairs
-          </h2>
-        </div>
-
-        {/* Country search */}
-        <div style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(20,25,40,0.8)", border: "1px solid rgba(184,148,60,0.2)", borderRadius: 4, padding: "6px 12px", minWidth: 220 }}>
-          <span style={{ color: "rgba(184,148,60,0.5)", fontSize: 12 }}>🔍</span>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search country, region…"
-            style={{ background: "transparent", border: "none", outline: "none", fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: "#e8e4d8", width: "100%" }}
-          />
-          {searchQuery && (
-            <button onClick={() => setSearchQuery("")} style={{ background: "none", border: "none", color: "rgba(184,148,60,0.4)", cursor: "pointer", fontSize: 12, padding: 0 }}>✕</button>
-          )}
-        </div>
-
-        {/* Live stats */}
-        <div style={{ display: "flex", gap: 12, flexShrink: 0 }}>
-          {[
-            { label: "Countries", value: Object.keys(COUNTRY_DATA).length },
-            { label: "Leaders", value: Object.values(COUNTRY_DATA).reduce((s, c) => s + c.leaders.length, 0) },
-          ].map(({ label, value }) => (
-            <div key={label} style={{ textAlign: "center" }}>
-              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 16, fontWeight: 700, color: "#f0d878", lineHeight: 1 }}>{value}</div>
-              <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 7, color: "rgba(184,148,60,0.4)", letterSpacing: "0.1em", textTransform: "uppercase" }}>{label}</div>
-            </div>
-          ))}
-        </div>
+    <div style={{ position: "relative", width: "100%", height: "100vh", overflow: "hidden", background: "#0A0E1A" }}>
+      {/* Globe fills everything */}
+      <div style={{ position: "absolute", inset: 0 }}>
+        <WorldMap
+          countries={COUNTRY_DATA}
+          selectedCode={country?.code ?? null}
+          onSelectCountry={handleSelect}
+          paused={anyOpen}
+          onMapReady={handleMapReady}
+        />
       </div>
 
-      {/* Map + Panel */}
-      <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
-        {/* Map area */}
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative" }}>
-          <WorldMap
-            countries={COUNTRY_DATA}
-            selectedCode={selectedCode}
-            onSelectCountry={handleSelectCountry}
-            searchQuery={searchQuery}
-          />
-          <div
-            style={{
-              position: "absolute",
-              left: 12,
-              bottom: 66,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "4px 10px",
-              background: "rgba(10,14,26,0.85)",
-              border: "1px solid rgba(29,111,232,0.4)",
-              borderRadius: 999,
-              fontFamily: "'DM Sans', sans-serif",
-              fontSize: 10,
-              color: "#1D6FE8",
-              pointerEvents: "none",
-            }}
-          >
-            <span>●</span>
-            <span>Leaders available</span>
-          </div>
-
-          {/* Country quick-select chips (shows filtered results or all) */}
-          <div style={{ padding: "10px 16px", borderTop: "1px solid rgba(184,148,60,0.08)", display: "flex", gap: 6, flexWrap: "wrap", background: "rgba(7,9,15,0.95)" }}>
-            <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 7, color: "rgba(184,148,60,0.35)", letterSpacing: "0.1em", textTransform: "uppercase", alignSelf: "center", marginRight: 4 }}>
-              QUICK SELECT:
-            </span>
-            {(searchQuery ? filteredCodes : Object.keys(COUNTRY_DATA)).map(code => {
-              const c = COUNTRY_DATA[code];
-              const isSelected = selectedCode === code;
-              return (
-                <button
-                  key={code}
-                  onClick={() => handleSelectCountry(code)}
-                  onMouseEnter={() => code !== "US" && prefetchWorldLeaders(c.name)}
-                  style={{
-                    padding: "3px 10px",
-                    background: isSelected ? "rgba(184,148,60,0.18)" : "rgba(255,255,255,0.03)",
-                    border: `1px solid ${isSelected ? "rgba(184,148,60,0.5)" : "rgba(255,255,255,0.07)"}`,
-                    borderRadius: 3,
-                    color: isSelected ? "#f0d878" : "rgba(232,228,216,0.55)",
-                    fontFamily: "'IBM Plex Mono', monospace",
-                    fontSize: 9,
-                    cursor: "pointer",
-                    transition: "all 0.15s",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
-                  <span>{c.flag}</span>
-                  {c.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Country detail panel (slides in when a country is selected) */}
-        {selectedCountry && (
-          <CountryPanel
-            country={selectedCountry}
-            onClose={() => setSelectedCode(null)}
-          />
+      {/* Top search pill */}
+      <div style={{
+        position: "absolute", top: 16, left: "50%", transform: "translateX(-50%)",
+        zIndex: 25, display: "flex", alignItems: "center", gap: 10,
+        background: GLASS, backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
+        border: `1px solid ${BORDER}`, borderRadius: 999, padding: "8px 14px",
+        minWidth: isMobile ? "min(90vw, 320px)" : 380,
+      }}>
+        <span style={{ color: MUTED, fontSize: 13 }}>🔍</span>
+        <input
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setShowQuick(true); }}
+          onFocus={() => setShowQuick(true)}
+          placeholder="Search country, region, capital…"
+          style={{
+            flex: 1, background: "transparent", border: "none", outline: "none",
+            color: TEXT, fontFamily: "'DM Sans', sans-serif", fontSize: 13,
+          }}
+        />
+        {search && (
+          <button onClick={() => { setSearch(""); setShowQuick(false); }} style={{ background: "none", border: "none", color: MUTED, cursor: "pointer", fontSize: 12 }}>✕</button>
         )}
       </div>
+
+      {/* Quick-select dropdown */}
+      {showQuick && filtered.length > 0 && (
+        <div style={{
+          position: "absolute", top: 66, left: "50%", transform: "translateX(-50%)",
+          zIndex: 25, width: isMobile ? "min(90vw, 320px)" : 380,
+          background: GLASS, backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
+          border: `1px solid ${BORDER}`, borderRadius: 12, padding: 6,
+          maxHeight: 280, overflowY: "auto",
+        }}>
+          {filtered.slice(0, 20).map((code) => {
+            const c = COUNTRY_DATA[code];
+            return (
+              <button
+                key={code}
+                onClick={() => { handleSelect(code); setShowQuick(false); setSearch(""); }}
+                onMouseEnter={() => code !== "US" && prefetchWorldLeaders(c.name)}
+                style={{
+                  display: "flex", alignItems: "center", gap: 10, width: "100%",
+                  padding: "8px 10px", background: "transparent", border: "none",
+                  borderRadius: 8, cursor: "pointer", color: TEXT,
+                  fontFamily: "'DM Sans', sans-serif", fontSize: 13, textAlign: "left",
+                }}
+                onMouseOver={(e) => (e.currentTarget.style.background = "rgba(29,111,232,0.12)")}
+                onMouseOut={(e) => (e.currentTarget.style.background = "transparent")}
+              >
+                <span>{c.flag}</span>
+                <span style={{ flex: 1 }}>{c.name}</span>
+                <span style={{ color: MUTED, fontSize: 11 }}>{c.region}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Bottom-left legend / controls */}
+      <div style={{
+        position: "absolute", left: 16, bottom: isMobile ? 88 : (country && !isMobile ? 96 : 96),
+        zIndex: 15, display: "flex", flexDirection: "column", gap: 6,
+      }}>
+        <div style={{
+          display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 12px",
+          background: GLASS, backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
+          border: `1px solid ${ACCENT}55`, borderRadius: 999,
+          fontFamily: "'DM Sans', sans-serif", fontSize: 11, color: ACCENT,
+        }}>
+          <span>●</span><span>Leaders available</span>
+        </div>
+        <div style={{ display: "flex", gap: 6 }}>
+          <ControlBtn onClick={() => mapRef.current?.zoomIn()}>+</ControlBtn>
+          <ControlBtn onClick={() => mapRef.current?.zoomOut()}>−</ControlBtn>
+          <ControlBtn onClick={resetView}>⟲</ControlBtn>
+        </div>
+      </div>
+
+      {/* Zip drill-down bar (bottom, always mounted) */}
+      <ZipDrillBar isMobile={isMobile} />
+
+      {/* Country panel (right or bottom sheet) */}
+      {country && (
+        <CountryPanelOverlay country={country} onClose={closeCountry} isMobile={isMobile} />
+      )}
+
+      {/* Rep IQ Card */}
+      {rep && <RepIQCard rep={rep} isMobile={isMobile} />}
     </div>
   );
 };
+
+const ControlBtn: React.FC<{ children: React.ReactNode; onClick: () => void }> = ({ children, onClick }) => (
+  <button
+    onClick={onClick}
+    style={{
+      width: 32, height: 32, borderRadius: 8,
+      background: GLASS, backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
+      border: `1px solid ${BORDER}`, color: TEXT, cursor: "pointer",
+      fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center",
+      fontFamily: "'DM Sans', sans-serif",
+    }}
+  >
+    {children}
+  </button>
+);
+
+export const WorldView: React.FC = () => (
+  <PanelManagerProvider>
+    <WorldViewInner />
+  </PanelManagerProvider>
+);
