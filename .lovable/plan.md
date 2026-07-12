@@ -1,73 +1,89 @@
-# Global Leaders Map — Plan
 
-Extends `/world` so clicking any country reveals its major current officeholders. Nonpartisan AI-compiled cards for the world; real vote-tracked data for the US. No new colors, no new fonts, no new tables.
+# Single-Viewport 3D Global Leaders Map
 
-## What's already in place
-- `TTL.WORLD_LEADERS = 4320` already exists in `src/lib/ttl.ts`.
-- `src/civiq-world/lib/api.ts` already has `smartFetch`-wrapped country helpers (news, briefing). New leader helpers slot in beside them.
-- `CountryPanel.tsx` and `WorldView.tsx` already implement the tabbed panel + globe interaction — we extend, not rebuild.
-- `openstates-api`, `congress-api`, `geocodio-proxy`, and `LocalSearchView` already power US drill-down. Reuse.
-- `api_cache` + `supabaseCache.ts` already handle DB-tier caching.
+Rebuild the World View as a full-screen 3D Mapbox globe that never unloads, with all features rendered as floating glass panels above it. No route changes. Portability rules (Anthropic API, `VITE_*`/`Deno.env`, standard Supabase functions, no Lovable runtime deps) apply — the uploaded spec's mention of `LOVABLE_API_KEY` in Step 5 is overridden by the existing `country-briefing` + `world-leaders` Anthropic pattern already in place.
 
-## Step 1 — Edge function `supabase/functions/world-leaders/index.ts`
-- Mirror `country-briefing`: `verify_jwt = false`, full CORS on success and error, Zod-validated body `{ country: string, level: "national" | "regional" }`.
-- Calls Lovable AI Gateway with `LOVABLE_API_KEY`, model `google/gemini-2.5-flash`, `response_format: json_object`.
-- System prompt is strict and nonpartisan: neutral civic data assistant, verifiable facts only, no opinions, set `verified: false` when uncertain.
-- `national` → head of state, head of government, up to 8 cabinet ministers, plus a legislature summary (chamber names, seat counts, next election year) folded into the response.
-- `regional` → up to 30 top subnational executives (governors/premiers/first ministers) for admin-1 regions.
-- Output shape returned to client:
-  ```ts
-  interface WorldLeader {
-    name: string; title: string; jurisdiction: string;
-    level: "national" | "regional"; party: string;
-    keyIssues: string[]; // exactly 3
-    termEnd: string;     // year or "unknown"
-    verified: boolean;
-  }
-  interface WorldLeadersResponse {
-    leaders: WorldLeader[];
-    legislature?: { chambers: { name: string; seats: number }[]; nextElection: string };
-  }
-  ```
-- On malformed JSON: retry once with "Return ONLY the JSON object, no prose." Then fail soft with `{ leaders: [] }` (200 OK, never 500 to client).
-- Register in `supabase/config.toml` with `verify_jwt = false`.
+## What changes
 
-## Step 2 — Client API (`src/civiq-world/lib/api.ts`)
-Add two helpers, both wrapped in `smartFetch` with `TTL.WORLD_LEADERS`:
-- `fetchWorldLeaders(country)` → key `world-leaders:national:${country}`
-- `fetchRegionalLeaders(country)` → key `world-leaders:regional:${country}` (called only on user expand)
-- Also add `prefetchWorldLeaders(country)` used by globe hover, matching the existing `prefetchCountry` pattern.
+### 1. Full-viewport globe — `src/civiq-world/components/WorldView.tsx` (rewrite)
+- Strip the top bar, side chip rail, and flex-column layout. Root becomes a single `position: relative; width: 100vw; height: 100vh; background: #0A0E1A` container.
+- `WorldMap` fills 100% and is the only always-mounted child. Every other UI element is `position: absolute` above it.
+- Search moves into a compact floating pill (top-center, glass style).
 
-## Step 3 — `src/components/world/CountryLeadersPanel.tsx` (new)
-Renders inside the existing `CountryPanel` as the new **Leaders** tab body:
-- Horizontal-scroll row of national leader cards (photo-placeholder circle w/ initials, name in Playfair Display 700, title + jurisdiction in DM Sans, party chip, 3 key-issue bullets, term-end line). Reuses the existing 3D Rolodex card look — no new card design.
-- Legislature summary block below the national row when present.
-- "Regional Leaders" collapsible section — lazy-fetched on first expand so we don't burn AI calls unnecessarily. Skeletons while loading.
-- Any card with `verified === false` shows a `#8899BB` footnote: "AI-compiled — verify before citing."
-- **US branch:** if `country.code === "US"`, render the existing local pipeline instead: a zip input (reusing `LocalSearchView` logic inline) and real official cards from `openstates-api` / `congress-api` / `geocodio-proxy`, with tap-through to existing VerdictCards. No AI call for US.
+### 2. Globe upgrades — `src/civiq-world/components/WorldMap.tsx`
+- Add `projection: "globe"` and `map.setFog({...})` for the space-dark atmosphere on load.
+- Idle auto-rotation: `spinGlobe()` helper on `moveend`; pause when user interacts (`mousedown`, `touchstart`, `wheel`) and when `PanelManager` reports any open panel (prop `paused`).
+- Markers unchanged (blue `#1D6FE8` circles, hover scale, hover prefetch preserved).
+- Fly-to on country click and on Rep IQ Card open (jurisdiction lookup via `COUNTRY_DATA` centroid; regional leaders reuse country centroid for now).
 
-## Step 4 — Globe + panel wiring (`WorldView.tsx`, `CountryPanel.tsx`)
-- Add a third tab **Leaders** alongside News | Briefing.
-- On country hover, call `prefetchWorldLeaders(country)` next to the existing news prefetch (skip for US).
-- On country click, keep the fly-to animation; open panel with Leaders tab enabled and selected when appropriate.
-- Add a bottom-left legend chip: `● Leaders available` in `#1D6FE8`, using existing chip styles.
+### 3. Panel system — `src/components/world/PanelManager.tsx` (new)
+- Lightweight React context (no new deps). State: `{ country: CountryProfile | null, repLeader: Leader|WorldLeader | null, zipExpanded: boolean }` + actions `openCountry`, `openRep`, `closeRep`, `closeCountry`, `toggleZip`, `closeTop` (Esc handler).
+- Provider wraps `WorldView`. Consumers: panels + `WorldMap` (to know when to pause auto-spin).
+- Global `keydown` listener for Esc → `closeTop()` (rep first, then country, then zip).
 
-## Step 5 — Database
-No schema changes. All caching flows through the existing `api_cache` table via `supabaseCache.ts` inside `smartFetch`.
+### 4. Country Panel — `src/components/world/CountryPanelOverlay.tsx` (new, wraps existing `CountryLeadersPanel` content)
+- Right-anchored, 400px × 100vh, slides in from right (`transform: translateX` + transition).
+- Glass style: `background: rgba(17,24,39,0.92)`, `backdrop-filter: blur(12px)`, `1px solid #1E2D45`, rounded-left corners only.
+- Tabs: **News | Briefing | Leaders** — News + Briefing panes moved out of the existing `CountryPanel.tsx` (currently in `src/civiq-world/components/CountryPanel.tsx`) into this overlay so nothing full-screen remains.
+- Leaders tab reuses `CountryLeadersPanel` markup with tweaks: vertical list, initials avatar circle, party chip, term end, "AI-compiled — verify before citing." footnote (`#8899BB`) when `verified === false`.
+- Regional Leaders accordion lazy-loads via existing `fetchRegionalLeaders`.
+- Clicking a leader card calls `openRep(leader)`; does NOT close the country panel.
+- Close (×) → `closeCountry()`.
 
-## Step 6 — Verify
-1. Click France → Leaders tab shows president, PM, ministers, legislature summary. Second click logs `[cache] hit (memory|local|db) key=world-leaders:national:France`.
-2. Expand Regional Leaders on Canada → premiers appear, exactly one AI call, cached after.
-3. Click United States → real congressional data loads; zip `30314` returns Atlanta reps via existing edge functions.
-4. `grep -r "VITE_" src` shows no new secrets in the client bundle.
-5. All new UI uses existing tokens: `#0A0E1A` bg, `#111827` surfaces, `#1D6FE8` accent, Playfair Display headers, DM Sans body — no new colors or fonts introduced.
+### 5. Rep IQ Card overlay — `src/components/world/RepIQCard.tsx` (new)
+- Center-left anchored panel, 380px wide, slides up from bottom, glass style, coexists with Country Panel (offset so they don't overlap — Country Panel right, Rep IQ Card lower-left of remaining area).
+- Header: initials avatar, name (Playfair 900), title, jurisdiction, party chip, term end.
+- Body: 3 key issues; AI bio via existing `enrichLeaderBio` (`country-briefing` mode `bio`, TTL `LEGISLATOR_BIO`); skeleton while loading.
+- US-only extras when `leader.countryCode === "US"`: recent votes (existing `congress-api` service), campaign finance summary (`fetchCampaignFinance` via `openfec-proxy`), contact info, "Quiz This Rep" button linking to existing quiz route.
+- On open: fly the globe to the country/jurisdiction centroid (subtle, `flyTo` with `duration: 1500`).
+- Close (×) or Esc → `closeRep()`, returns focus to Country Panel.
 
-## Out of scope
-- Real photo lookups for non-US leaders (initials placeholder only).
-- Editing/curating AI output — `verified` flag is the sole trust signal.
-- Any changes to existing Discover / RepIQ code paths.
+### 6. Zip drill-down bar — `src/components/world/ZipDrillBar.tsx` (new)
+- Bottom-anchored bar, full width, 64px collapsed / 320px expanded, glass style.
+- Auto-expands when user clicks US on the globe or the "Zip" chip.
+- Zip input reuses existing `fetchLocalData` pipeline; results list opens Rep IQ Card on click (with real congress/openstates data).
 
-## Technical notes
-- New secret: none. Reuses `LOVABLE_API_KEY` already configured for `country-briefing`.
-- One AI call per country per 3 days (national) plus one on-demand call for regional; both cached across memory → local → DB tiers.
-- US path adds zero AI calls and zero new endpoints.
+### 7. Legend / controls chip — bottom-left
+- Small stack: zoom in/out, "Reset view" (flies to `[0, 20]`, zoom 1.5), and the existing "● Leaders available" chip.
+
+### 8. Mobile (<768px)
+- Country Panel becomes a bottom sheet (50% height, drag handle).
+- Rep IQ Card stacks as a second sheet above it.
+- Zip bar remains bottom-fixed above both sheets. Detect via existing `useIsMobile` / `use-mobile` hook.
+
+### 9. Data / edge functions
+- **No new edge functions.** Reuse `world-leaders`, `country-briefing`, `newsdata-api`, `openstates-api`, `congress-api`, `openfec-proxy`, `geocodio-proxy`, `mapbox-token` — all already on the Anthropic-portable pattern.
+- No new tables; caching stays in `smartFetch` → `public.api_cache`.
+- Ensure `TTL.WORLD_LEADERS` exists in `src/lib/ttl.ts` (add `WORLD_LEADERS: 4320` if missing).
+
+### 10. Portability guardrails (applied throughout)
+- All Supabase access via `import.meta.env.VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (already the case in `src/integrations/supabase/client.ts`).
+- All AI calls remain on `https://api.anthropic.com/v1/messages` with `ANTHROPIC_API_KEY` (no `LOVABLE_API_KEY`, no `ai.gateway.lovable.dev`).
+- No new packages; Mapbox GL is already installed.
+- Design tokens only: `#0A0E1A`, `#111827` (92% opacity), `#1D6FE8`, `#1E2D45`, `#8899BB`, Playfair Display, DM Sans.
+
+## Files touched
+
+Created:
+- `src/components/world/PanelManager.tsx`
+- `src/components/world/CountryPanelOverlay.tsx`
+- `src/components/world/RepIQCard.tsx`
+- `src/components/world/ZipDrillBar.tsx`
+
+Rewritten:
+- `src/civiq-world/components/WorldView.tsx` (single-viewport shell)
+- `src/civiq-world/components/WorldMap.tsx` (globe projection, fog, spin, pause hook, flyTo API exposed via ref)
+
+Adjusted:
+- `src/civiq-world/components/CountryPanel.tsx` — News/Briefing panes extracted into the overlay (old component kept only if still referenced elsewhere; otherwise deleted).
+- `src/components/world/CountryLeadersPanel.tsx` — accepts an `onLeaderClick` prop; verification footnote styling.
+- `src/lib/ttl.ts` — add `WORLD_LEADERS` if absent.
+
+## Verification
+1. Globe fills viewport, rotates/zooms; idle auto-spin pauses on drag and while any panel is open.
+2. Click France → right panel slides in; globe still draggable on the left.
+3. Click a French leader → Rep IQ Card overlays lower-left; bio loads; globe visible; Esc closes only the card.
+4. Click US → zip bar expands; `30314` returns real reps; opening one shows real votes + finance.
+5. Second visit logs `[cache] hit ...` for `world-leaders:*` keys.
+6. Resize to 375px → panels become stacked bottom sheets.
+7. `grep -r "lovable.dev\|LOVABLE_API_KEY" src supabase` returns nothing; `.env` only exposes `VITE_*`.
