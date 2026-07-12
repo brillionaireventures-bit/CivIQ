@@ -1,28 +1,187 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type mapboxgl from "mapbox-gl";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { WorldMap } from "./WorldMap";
 import { COUNTRY_DATA } from "../data/countries";
-import { prefetchWorldLeaders } from "../lib/api";
+import { fetchLocalData, prefetchWorldLeaders, type LocalLeadersResult } from "../lib/api";
 import { PanelManagerProvider, usePanels } from "@/components/world/PanelManager";
 import { CountryPanelOverlay } from "@/components/world/CountryPanelOverlay";
 import { RepIQCard } from "@/components/world/RepIQCard";
 import { ZipDrillBar } from "@/components/world/ZipDrillBar";
+import { LocalRepsPanel } from "@/components/world/LocalRepsPanel";
+import { RepIQModal, type RepIQRep } from "@/components/RepIQModal";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { smartFetch } from "@/lib/smartFetch";
+import { TTL } from "@/lib/ttl";
+import { supabase } from "@/integrations/supabase/client";
+import type { Leader } from "@/civiq-world/types";
 
 const BORDER = "#1E2D45";
 const ACCENT = "#1D6FE8";
+const GOLD = "#F0D878";
 const MUTED = "#8899BB";
 const TEXT = "#F9FAFB";
 const GLASS = "rgba(17,24,39,0.85)";
 
+const SOURCE_ID = "district-highlight";
+const FILL_LAYER = "district-highlight-fill";
+const LINE_LAYER = "district-highlight-line";
+
+async function fetchDistrictBoundary(state: string, district: string) {
+  return smartFetch(
+    `district-boundary:${state}-${district}`,
+    async () => {
+      const { data, error } = await supabase.functions.invoke("district-boundary", {
+        body: { state, district },
+      });
+      if (error) throw error;
+      return (data?.feature ?? null) as GeoJSON.Feature | null;
+    },
+    TTL.CENSUS_DEMOGRAPHICS,
+  );
+}
+
 const WorldViewInner: React.FC = () => {
   const { country, rep, anyOpen, openCountry, closeCountry } = usePanels();
+  const [params, setParams] = useSearchParams();
+  const zipParam = params.get("zip");
   const [search, setSearch] = useState("");
   const [showQuick, setShowQuick] = useState(false);
   const mapRef = useRef<mapboxgl.Map | null>(null);
+  const mapReadyRef = useRef(false);
+  const pulseMarkerRef = useRef<mapboxgl.Marker | null>(null);
   const isMobile = useIsMobile();
 
-  const handleMapReady = useCallback((m: mapboxgl.Map) => { mapRef.current = m; }, []);
+  const [zipData, setZipData] = useState<LocalLeadersResult | null>(null);
+  const [zipLoading, setZipLoading] = useState(false);
+  const [zipRepOpen, setZipRepOpen] = useState(false);
+  const [activeLeader, setActiveLeader] = useState<Leader | null>(null);
+
+  const handleMapReady = useCallback((m: mapboxgl.Map) => {
+    mapRef.current = m;
+    mapReadyRef.current = true;
+    // trigger a rerender to run choreography effect
+    setZipData((d) => d);
+  }, []);
+
+  const clearHighlight = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    try {
+      if (map.getLayer(FILL_LAYER)) map.removeLayer(FILL_LAYER);
+      if (map.getLayer(LINE_LAYER)) map.removeLayer(LINE_LAYER);
+      if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
+    } catch { /* noop */ }
+  }, []);
+
+  const highlightDistrict = useCallback((feature: GeoJSON.Feature) => {
+    const map = mapRef.current;
+    if (!map) return;
+    clearHighlight();
+    try {
+      map.addSource(SOURCE_ID, { type: "geojson", data: feature });
+      map.addLayer({
+        id: FILL_LAYER, type: "fill", source: SOURCE_ID,
+        paint: { "fill-color": ACCENT, "fill-opacity": 0.12 },
+      });
+      map.addLayer({
+        id: LINE_LAYER, type: "line", source: SOURCE_ID,
+        paint: { "line-color": GOLD, "line-width": 1.5 },
+      });
+    } catch (e) {
+      console.warn("[WorldView] highlight failed", e);
+    }
+  }, [clearHighlight]);
+
+  const dropPulseMarker = useCallback(async (lng: number, lat: number) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const mapboxgl = (await import("mapbox-gl")).default;
+    pulseMarkerRef.current?.remove();
+    const el = document.createElement("div");
+    el.style.cssText = `
+      width: 16px; height: 16px; border-radius: 50%;
+      background: ${GOLD}; border: 2px solid rgba(255,255,255,0.9);
+      box-shadow: 0 0 0 0 ${GOLD}88;
+      animation: cvqPulse 1.6s ease-out infinite;
+    `;
+    // Inject keyframes once
+    if (!document.getElementById("cvq-pulse-style")) {
+      const s = document.createElement("style");
+      s.id = "cvq-pulse-style";
+      s.textContent = `@keyframes cvqPulse { 0%{box-shadow:0 0 0 0 ${GOLD}88;} 70%{box-shadow:0 0 0 18px ${GOLD}00;} 100%{box-shadow:0 0 0 0 ${GOLD}00;} }`;
+      document.head.appendChild(s);
+    }
+    pulseMarkerRef.current = new mapboxgl.Marker({ element: el }).setLngLat([lng, lat]).addTo(map);
+  }, []);
+
+  const clearPulseMarker = useCallback(() => {
+    pulseMarkerRef.current?.remove();
+    pulseMarkerRef.current = null;
+  }, []);
+
+  // Load ZIP data when ?zip= present
+  useEffect(() => {
+    if (!zipParam) { setZipData(null); return; }
+    if (!/^\d{5}$/.test(zipParam)) {
+      toast.error("Couldn't find that ZIP");
+      setParams({}, { replace: true });
+      return;
+    }
+    let cancelled = false;
+    setZipLoading(true);
+    fetchLocalData(zipParam).then((d) => {
+      if (cancelled) return;
+      if (!d.geo?.lat || !d.geo?.lng) {
+        toast.error("Couldn't find that ZIP");
+        setParams({}, { replace: true });
+        setZipLoading(false);
+        return;
+      }
+      setZipData(d);
+      setZipRepOpen(true);
+      setZipLoading(false);
+    }).catch(() => {
+      if (cancelled) return;
+      toast.error("Couldn't find that ZIP");
+      setZipLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [zipParam, setParams]);
+
+  // Choreograph flight + highlight once map + data ready
+  useEffect(() => {
+    if (!zipData?.geo || !mapReadyRef.current) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const { lat, lng, state, congressional_district } = zipData.geo;
+
+    map.flyTo({ center: [lng, lat], zoom: 4, duration: 1600 });
+    const onArrive = () => {
+      map.flyTo({ center: [lng, lat], zoom: isMobile ? 7 : 7.5, duration: 1800, curve: 1.4 });
+      void dropPulseMarker(lng, lat);
+    };
+    map.once("moveend", onArrive);
+
+    if (state && congressional_district) {
+      fetchDistrictBoundary(state, congressional_district).then((feature) => {
+        if (feature) highlightDistrict(feature);
+      }).catch(() => { /* silent */ });
+    }
+
+    return () => { map.off("moveend", onArrive); };
+  }, [zipData, isMobile, highlightDistrict, dropPulseMarker]);
+
+  const closeZipPanel = useCallback(() => {
+    setZipRepOpen(false);
+    setZipData(null);
+    clearHighlight();
+    clearPulseMarker();
+    setParams({}, { replace: true });
+    const map = mapRef.current;
+    if (map) map.flyTo({ center: [-98, 39], zoom: 3, duration: 1400 });
+  }, [clearHighlight, clearPulseMarker, setParams]);
 
   const handleSelect = useCallback((code: string) => {
     const c = COUNTRY_DATA[code];
@@ -44,15 +203,29 @@ const WorldViewInner: React.FC = () => {
     mapRef.current?.flyTo({ center: [0, 20], zoom: 1.4, duration: 1200 });
   };
 
+  const activeRepIQ: RepIQRep | null = activeLeader ? {
+    name: activeLeader.name,
+    photo: activeLeader.photoUrl ?? null,
+    party: activeLeader.party ?? null,
+    state: activeLeader.state ?? null,
+    district: activeLeader.district ?? null,
+    chamber: (activeLeader.title ?? "").toLowerCase().includes("senat") ? "Senate"
+      : (activeLeader.title ?? "").toLowerCase().includes("repres") || (activeLeader.title ?? "").toLowerCase().includes("house") ? "House"
+      : null,
+    officeName: activeLeader.title,
+    bioguideId: null,
+  } : null;
+
+  const paused = anyOpen || zipRepOpen || zipLoading;
+
   return (
     <div style={{ position: "relative", width: "100%", height: "100vh", overflow: "hidden", background: "#0A0E1A" }}>
-      {/* Globe fills everything */}
       <div style={{ position: "absolute", inset: 0 }}>
         <WorldMap
           countries={COUNTRY_DATA}
           selectedCode={country?.code ?? null}
           onSelectCountry={handleSelect}
-          paused={anyOpen}
+          paused={paused}
           onMapReady={handleMapReady}
         />
       </div>
@@ -81,7 +254,18 @@ const WorldViewInner: React.FC = () => {
         )}
       </div>
 
-      {/* Quick-select dropdown */}
+      {/* Locating chip */}
+      {zipLoading && (
+        <div style={{
+          position: "absolute", top: 66, left: "50%", transform: "translateX(-50%)",
+          zIndex: 25, background: GLASS, backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
+          border: `1px solid ${BORDER}`, borderRadius: 999, padding: "6px 14px",
+          fontFamily: "'DM Sans', sans-serif", fontSize: 12, color: ACCENT,
+        }}>
+          Locating your district…
+        </div>
+      )}
+
       {showQuick && filtered.length > 0 && (
         <div style={{
           position: "absolute", top: 66, left: "50%", transform: "translateX(-50%)",
@@ -115,7 +299,6 @@ const WorldViewInner: React.FC = () => {
         </div>
       )}
 
-      {/* Bottom-left legend / controls */}
       <div style={{
         position: "absolute", left: 16, bottom: isMobile ? 88 : (country && !isMobile ? 96 : 96),
         zIndex: 15, display: "flex", flexDirection: "column", gap: 6,
@@ -135,16 +318,26 @@ const WorldViewInner: React.FC = () => {
         </div>
       </div>
 
-      {/* Zip drill-down bar (bottom, always mounted) */}
       <ZipDrillBar isMobile={isMobile} />
 
-      {/* Country panel (right or bottom sheet) */}
       {country && (
         <CountryPanelOverlay country={country} onClose={closeCountry} isMobile={isMobile} />
       )}
 
-      {/* Rep IQ Card */}
       {rep && <RepIQCard rep={rep} isMobile={isMobile} />}
+
+      {zipRepOpen && zipData && (
+        <LocalRepsPanel
+          leaders={zipData.leaders}
+          state={zipData.geo?.state}
+          district={zipData.geo?.congressional_district}
+          onClose={closeZipPanel}
+          onLeaderClick={setActiveLeader}
+          isMobile={isMobile}
+        />
+      )}
+
+      <RepIQModal open={!!activeLeader} rep={activeRepIQ} onClose={() => setActiveLeader(null)} />
     </div>
   );
 };
