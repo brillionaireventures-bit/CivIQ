@@ -2,6 +2,7 @@ import React, { useState, useCallback } from "react";
 import { WorldMap } from "./WorldMap";
 import { CountryPanel } from "./CountryPanel";
 import { COUNTRY_DATA } from "../data/countries";
+import { prefetchWorldLeaders } from "../lib/api";
 
 export const WorldView: React.FC = () => {
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
@@ -87,6 +88,7 @@ export const WorldView: React.FC = () => {
                 <button
                   key={code}
                   onClick={() => handleSelectCountry(code)}
+                  onMouseEnter={() => code !== "US" && prefetchWorldLeaders(c.name)}
                   style={{
                     padding: "3px 10px",
                     background: isSelected ? "rgba(184,148,60,0.18)" : "rgba(255,255,255,0.03)",
