@@ -32,25 +32,28 @@ Rules: jurisdiction is the region name (e.g. "Bavaria", "Ontario"). keyIssues mu
 
 async function callAI(key: string, country: string, instruction: string, strict = false) {
   const userPrompt = `Country: ${country}\n\n${instruction}${strict ? "\n\nReturn ONLY the JSON object, no prose, no markdown." : ""}`;
-  const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+  return await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+    },
     body: JSON.stringify({
-      model: "google/gemini-2.5-flash",
-      messages: [
-        { role: "system", content: SYSTEM },
-        { role: "user", content: userPrompt },
-      ],
-      response_format: { type: "json_object" },
+      model: "claude-3-5-haiku-latest",
+      max_tokens: 2048,
+      system: SYSTEM,
+      messages: [{ role: "user", content: userPrompt }],
     }),
   });
-  return r;
 }
 
 function safeParse(text: string): any | null {
   try {
     const clean = text.replace(/```json|```/g, "").trim();
-    return JSON.parse(clean);
+    // Extract first JSON object if there is surrounding prose
+    const match = clean.match(/\{[\s\S]*\}/);
+    return JSON.parse(match ? match[0] : clean);
   } catch {
     return null;
   }
@@ -59,8 +62,8 @@ function safeParse(text: string): any | null {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const key = Deno.env.get("LOVABLE_API_KEY");
-    if (!key) return json({ leaders: [], error: "LOVABLE_API_KEY not configured" }, 200);
+    const key = Deno.env.get("ANTHROPIC_API_KEY");
+    if (!key) return json({ leaders: [], error: "ANTHROPIC_API_KEY not configured" }, 200);
 
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) return json({ leaders: [], error: parsed.error.flatten() }, 400);
@@ -70,26 +73,23 @@ Deno.serve(async (req) => {
 
     let r = await callAI(key, country, instruction, false);
     if (r.status === 429) return json({ leaders: [], error: "Rate limited" }, 429);
-    if (r.status === 402) return json({ leaders: [], error: "AI credits exhausted" }, 402);
     if (!r.ok) return json({ leaders: [], error: `AI ${r.status}` }, 200);
 
     let data = await r.json();
-    let content = data.choices?.[0]?.message?.content ?? "";
+    let content = data.content?.[0]?.text ?? "";
     let out = safeParse(content);
 
     if (!out || !Array.isArray(out.leaders)) {
-      // retry once with a stricter directive
       r = await callAI(key, country, instruction, true);
       if (r.ok) {
         data = await r.json();
-        content = data.choices?.[0]?.message?.content ?? "";
+        content = data.content?.[0]?.text ?? "";
         out = safeParse(content);
       }
     }
 
     if (!out || !Array.isArray(out.leaders)) return json({ leaders: [] }, 200);
 
-    // normalize
     const leaders = out.leaders
       .filter((l: any) => l && typeof l.name === "string" && typeof l.title === "string")
       .map((l: any) => ({
