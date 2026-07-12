@@ -183,7 +183,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   return (
     <div
       ref={containerRef}
-      style={{ width: "100%", flex: 1, minHeight: 320, background: "#07090f" }}
+      style={{ width: "100%", height: "100%", background: "#07090f" }}
     />
   );
 };
