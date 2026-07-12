@@ -3,6 +3,7 @@ import { CountryProfile, PanelTab, NewsItem, Leader } from "../types";
 import { getStabilityColor, getStabilityLabel } from "../data/countries";
 import { fetchCountryNews, generateCountryBriefing } from "../lib/api";
 import { FundingRow } from "./FundingRow";
+import { CountryLeadersPanel } from "@/components/world/CountryLeadersPanel";
 
 interface CountryPanelProps {
   country: CountryProfile;
@@ -169,14 +170,7 @@ export const CountryPanel: React.FC<CountryPanelProps> = ({ country, onClose }) 
 
         {/* LEADERS */}
         {activeTab === "leaders" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {country.leaders.map((leader) => (
-              <LeaderRow key={leader.id} leader={leader} />
-            ))}
-            {country.leaders.length === 0 && (
-              <EmptyState message="Leader data loading…" />
-            )}
-          </div>
+          <CountryLeadersPanel country={country} />
         )}
 
         {/* HISTORY */}
