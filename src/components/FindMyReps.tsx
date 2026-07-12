@@ -87,6 +87,10 @@ export function FindMyReps() {
       setError(parsed.error.issues[0]?.message ?? "Invalid ZIP");
       return;
     }
+    if (openGlobe) {
+      navigate(`/world?zip=${parsed.data}`);
+      return;
+    }
     runLookup(fetchRepresentativesByZip(parsed.data));
   }
 
