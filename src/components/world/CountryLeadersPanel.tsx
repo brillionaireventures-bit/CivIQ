@@ -35,6 +35,10 @@ const CardSkeleton: React.FC = () => (
 
 const LeaderCard: React.FC<{ leader: WorldLeader; onClick?: () => void }> = ({ leader, onClick }) => (
   <div
+    onClick={onClick}
+    role={onClick ? "button" : undefined}
+    tabIndex={onClick ? 0 : undefined}
+    onKeyDown={onClick ? (e) => { if (e.key === "Enter") onClick(); } : undefined}
     style={{
       minWidth: 240,
       maxWidth: 260,
@@ -46,6 +50,7 @@ const LeaderCard: React.FC<{ leader: WorldLeader; onClick?: () => void }> = ({ l
       flexDirection: "column",
       gap: 8,
       flexShrink: 0,
+      cursor: onClick ? "pointer" : "default",
     }}
   >
     <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
