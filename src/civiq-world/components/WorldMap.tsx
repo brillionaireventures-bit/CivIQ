@@ -12,12 +12,16 @@ interface WorldMapProps {
   onSelectCountry: (code: string) => void;
   hoveredCode?: string | null;
   searchQuery?: string;
+  paused?: boolean;
+  onMapReady?: (map: mapboxgl.Map) => void;
 }
 
 export const WorldMap: React.FC<WorldMapProps> = ({
   countries,
   selectedCode,
   onSelectCountry,
+  paused = false,
+  onMapReady,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
