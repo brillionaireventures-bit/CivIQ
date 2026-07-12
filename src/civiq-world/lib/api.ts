@@ -5,6 +5,66 @@ import { smartFetch } from "@/lib/smartFetch";
 import { TTL } from "@/lib/ttl";
 import type { CountryProfile, NewsItem, Leader } from "../types";
 
+// ─── World Leaders (AI-compiled) ──────────────────────────────────────────────
+export interface WorldLeader {
+  name: string;
+  title: string;
+  jurisdiction: string;
+  level: "national" | "regional";
+  party: string;
+  keyIssues: string[];
+  termEnd: string;
+  verified: boolean;
+}
+
+export interface WorldLeadersResponse {
+  leaders: WorldLeader[];
+  legislature?: { chambers: { name: string; seats: number }[]; nextElection: string };
+}
+
+async function invokeWorldLeaders(country: string, level: "national" | "regional"): Promise<WorldLeadersResponse> {
+  const { data, error } = await supabase.functions.invoke("world-leaders", {
+    body: { country, level },
+  });
+  if (error) throw error;
+  return {
+    leaders: (data?.leaders ?? []) as WorldLeader[],
+    legislature: data?.legislature,
+  };
+}
+
+export async function fetchWorldLeaders(country: string): Promise<WorldLeadersResponse> {
+  try {
+    return await smartFetch<WorldLeadersResponse>(
+      `world-leaders:national:${country}`,
+      () => invokeWorldLeaders(country, "national"),
+      TTL.WORLD_LEADERS,
+    );
+  } catch {
+    return { leaders: [] };
+  }
+}
+
+export async function fetchRegionalLeaders(country: string): Promise<WorldLeadersResponse> {
+  try {
+    return await smartFetch<WorldLeadersResponse>(
+      `world-leaders:regional:${country}`,
+      () => invokeWorldLeaders(country, "regional"),
+      TTL.WORLD_LEADERS,
+    );
+  } catch {
+    return { leaders: [] };
+  }
+}
+
+export async function prefetchWorldLeaders(country: string): Promise<void> {
+  try {
+    await fetchWorldLeaders(country);
+  } catch {
+    /* noop */
+  }
+}
+
 // ─── News ─────────────────────────────────────────────────────────────────────
 export async function fetchCountryNews(country: CountryProfile): Promise<NewsItem[]> {
   const key = `news:country:${country.code}`;
