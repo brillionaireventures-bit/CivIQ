@@ -10,6 +10,7 @@ import { LocalSearchView } from "@/civiq-world/components/LocalSearchView";
 
 interface Props {
   country: CountryProfile;
+  onLeaderClick?: (leader: WorldLeader) => void;
 }
 
 const NAVY = "#0A0E1A";
