@@ -38,3 +38,6 @@ verify_jwt = false
 
 [functions.ballot-measures]
 verify_jwt = false
+
+[functions.district-boundary]
+verify_jwt = false
