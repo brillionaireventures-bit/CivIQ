@@ -29,6 +29,9 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   const prefetchedRef = useRef<Set<string>>(new Set());
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const pausedRef = useRef(paused);
+  const userInteractingRef = useRef(false);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
 
   // Fetch token from edge function once
   useEffect(() => {
