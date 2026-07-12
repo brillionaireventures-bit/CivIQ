@@ -1,53 +1,73 @@
-# Why Discover is struggling
+# Global Leaders Map — Plan
 
-Two real problems, both confirmed:
+Extends `/world` so clicking any country reveals its major current officeholders. Nonpartisan AI-compiled cards for the world; real vote-tracked data for the US. No new colors, no new fonts, no new tables.
 
-### 1. Leader of the Day has no real data
-`daily-discovery` builds the leader from `votes_live`, but every row in `votes_live` has `bioguide_id = NULL` (22,980 rows, all null) — the ingester only stores **roll-call summaries**, not per-member votes. So the leader always falls back to the "Spotlight unavailable" placeholder with an empty photo. Today's cached payload literally contains `"Spotlight unavailable"`.
+## What's already in place
+- `TTL.WORLD_LEADERS = 4320` already exists in `src/lib/ttl.ts`.
+- `src/civiq-world/lib/api.ts` already has `smartFetch`-wrapped country helpers (news, briefing). New leader helpers slot in beside them.
+- `CountryPanel.tsx` and `WorldView.tsx` already implement the tabbed panel + globe interaction — we extend, not rebuild.
+- `openstates-api`, `congress-api`, `geocodio-proxy`, and `LocalSearchView` already power US drill-down. Reuse.
+- `api_cache` + `supabaseCache.ts` already handle DB-tier caching.
 
-Topic of the Day is partially working (it grabbed a real bill title), but its summary/source are fine — the perceived "struggle" is that the leader card next to it looks broken.
+## Step 1 — Edge function `supabase/functions/world-leaders/index.ts`
+- Mirror `country-briefing`: `verify_jwt = false`, full CORS on success and error, Zod-validated body `{ country: string, level: "national" | "regional" }`.
+- Calls Lovable AI Gateway with `LOVABLE_API_KEY`, model `google/gemini-2.5-flash`, `response_format: json_object`.
+- System prompt is strict and nonpartisan: neutral civic data assistant, verifiable facts only, no opinions, set `verified: false` when uncertain.
+- `national` → head of state, head of government, up to 8 cabinet ministers, plus a legislature summary (chamber names, seat counts, next election year) folded into the response.
+- `regional` → up to 30 top subnational executives (governors/premiers/first ministers) for admin-1 regions.
+- Output shape returned to client:
+  ```ts
+  interface WorldLeader {
+    name: string; title: string; jurisdiction: string;
+    level: "national" | "regional"; party: string;
+    keyIssues: string[]; // exactly 3
+    termEnd: string;     // year or "unknown"
+    verified: boolean;
+  }
+  interface WorldLeadersResponse {
+    leaders: WorldLeader[];
+    legislature?: { chambers: { name: string; seats: number }[]; nextElection: string };
+  }
+  ```
+- On malformed JSON: retry once with "Return ONLY the JSON object, no prose." Then fail soft with `{ leaders: [] }` (200 OK, never 500 to client).
+- Register in `supabase/config.toml` with `verify_jwt = false`.
 
-### 2. The card doesn't fit
-`LeaderOfTheDay` uses a fixed `200px` photo column and unbounded `recentActions` strings (up to ~95 chars) inside a flex column with no `min-w-0`. In the 902×1212 demo frame that's still cramped, and on the real mobile preview (375px) it overflows. Topic title can also be long enough (e.g. "Social Security Child Protection Act of 2025") to push past the card.
+## Step 2 — Client API (`src/civiq-world/lib/api.ts`)
+Add two helpers, both wrapped in `smartFetch` with `TTL.WORLD_LEADERS`:
+- `fetchWorldLeaders(country)` → key `world-leaders:national:${country}`
+- `fetchRegionalLeaders(country)` → key `world-leaders:regional:${country}` (called only on user expand)
+- Also add `prefetchWorldLeaders(country)` used by globe hover, matching the existing `prefetchCountry` pattern.
 
----
+## Step 3 — `src/components/world/CountryLeadersPanel.tsx` (new)
+Renders inside the existing `CountryPanel` as the new **Leaders** tab body:
+- Horizontal-scroll row of national leader cards (photo-placeholder circle w/ initials, name in Playfair Display 700, title + jurisdiction in DM Sans, party chip, 3 key-issue bullets, term-end line). Reuses the existing 3D Rolodex card look — no new card design.
+- Legislature summary block below the national row when present.
+- "Regional Leaders" collapsible section — lazy-fetched on first expand so we don't burn AI calls unnecessarily. Skeletons while loading.
+- Any card with `verified === false` shows a `#8899BB` footnote: "AI-compiled — verify before citing."
+- **US branch:** if `country.code === "US"`, render the existing local pipeline instead: a zip input (reusing `LocalSearchView` logic inline) and real official cards from `openstates-api` / `congress-api` / `geocodio-proxy`, with tap-through to existing VerdictCards. No AI call for US.
 
-# Plan
+## Step 4 — Globe + panel wiring (`WorldView.tsx`, `CountryPanel.tsx`)
+- Add a third tab **Leaders** alongside News | Briefing.
+- On country hover, call `prefetchWorldLeaders(country)` next to the existing news prefetch (skip for US).
+- On country click, keep the fly-to animation; open panel with Leaders tab enabled and selected when appropriate.
+- Add a bottom-left legend chip: `● Leaders available` in `#1D6FE8`, using existing chip styles.
 
-## A. Real Leader of the Day (edge function)
+## Step 5 — Database
+No schema changes. All caching flows through the existing `api_cache` table via `supabaseCache.ts` inside `smartFetch`.
 
-Edit `supabase/functions/daily-discovery/index.ts`:
-
-1. After picking the trending bill from `votes_live` (already works), call Congress.gov for that bill's sponsor:
-   - `GET https://api.congress.gov/v3/bill/{congress}/{type}/{number}?api_key=...`
-   - Read `bill.sponsors[0]` → `bioguideId`, `fullName`, `party`, `state`, `district`.
-2. Build `leaderOfDay` from that sponsor:
-   - `photo`: `https://bioguide.congress.gov/bioguide/photo/{first letter}/{bioguideId}.jpg`
-   - `title`: `"U.S. Senator"` if `bill.originChamber === "Senate"` else `"U.S. Representative"`
-   - `recentActions`: 3 short bullets — `"Sponsored {bill_number}"`, `"Voted {result} on roll call"`, plus a second recent bill from same sponsor via `/member/{bioguideId}/sponsored-legislation?limit=2` (best-effort, swallow failures).
-3. If sponsor lookup fails, fall back to a curated list of well-known current members (Schumer, Johnson, Jeffries, Thune) so the spotlight is never empty.
-4. Bust stale cache: change the cache key to `daily-discovery:v2:{date}` so today's bad payload is ignored.
-
-## B. Layout fixes (frontend)
-
-Edit `src/demo/components/discover/LeaderOfTheDay.tsx`:
-- Shrink photo column to `140px` on `sm:` and add `sm:grid-cols-[140px_minmax(0,1fr)]` so the text column can shrink.
-- Add `min-w-0` to the text flex column.
-- `line-clamp-2` on each `recentActions` `<li>`; wrap name in `break-words`.
-- Buttons wrap already; reduce padding so they sit on one row at narrow widths.
-
-Edit `src/demo/components/discover/TopicOfTheDay.tsx`:
-- Add `break-words` and reduce `text-2xl` → `text-xl` so long bill titles don't overflow.
-- `line-clamp-2` on post snippets is already present; keep.
-
-No other components or business logic change.
+## Step 6 — Verify
+1. Click France → Leaders tab shows president, PM, ministers, legislature summary. Second click logs `[cache] hit (memory|local|db) key=world-leaders:national:France`.
+2. Expand Regional Leaders on Canada → premiers appear, exactly one AI call, cached after.
+3. Click United States → real congressional data loads; zip `30314` returns Atlanta reps via existing edge functions.
+4. `grep -r "VITE_" src` shows no new secrets in the client bundle.
+5. All new UI uses existing tokens: `#0A0E1A` bg, `#111827` surfaces, `#1D6FE8` accent, Playfair Display headers, DM Sans body — no new colors or fonts introduced.
 
 ## Out of scope
-- Backfilling per-member rows into `votes_live` (separate ingest job).
-- Redesigning Discover or changing the brand palette.
-- Auth-gated quiz status.
+- Real photo lookups for non-US leaders (initials placeholder only).
+- Editing/curating AI output — `verified` flag is the sole trust signal.
+- Any changes to existing Discover / RepIQ code paths.
 
 ## Technical notes
-- New env used: existing `API_DATA_GOV_KEY` (already a project secret) for the Congress.gov call.
-- Cache TTL stays at 60 minutes.
-- Sponsor lookup is one extra HTTP call per cache miss (once an hour), so no rate-limit risk.
+- New secret: none. Reuses `LOVABLE_API_KEY` already configured for `country-briefing`.
+- One AI call per country per 3 days (national) plus one on-demand call for regional; both cached across memory → local → DB tiers.
+- US path adds zero AI calls and zero new endpoints.

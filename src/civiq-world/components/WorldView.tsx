@@ -2,6 +2,7 @@ import React, { useState, useCallback } from "react";
 import { WorldMap } from "./WorldMap";
 import { CountryPanel } from "./CountryPanel";
 import { COUNTRY_DATA } from "../data/countries";
+import { prefetchWorldLeaders } from "../lib/api";
 
 export const WorldView: React.FC = () => {
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
@@ -67,13 +68,34 @@ export const WorldView: React.FC = () => {
       {/* Map + Panel */}
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         {/* Map area */}
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative" }}>
           <WorldMap
             countries={COUNTRY_DATA}
             selectedCode={selectedCode}
             onSelectCountry={handleSelectCountry}
             searchQuery={searchQuery}
           />
+          <div
+            style={{
+              position: "absolute",
+              left: 12,
+              bottom: 66,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "4px 10px",
+              background: "rgba(10,14,26,0.85)",
+              border: "1px solid rgba(29,111,232,0.4)",
+              borderRadius: 999,
+              fontFamily: "'DM Sans', sans-serif",
+              fontSize: 10,
+              color: "#1D6FE8",
+              pointerEvents: "none",
+            }}
+          >
+            <span>●</span>
+            <span>Leaders available</span>
+          </div>
 
           {/* Country quick-select chips (shows filtered results or all) */}
           <div style={{ padding: "10px 16px", borderTop: "1px solid rgba(184,148,60,0.08)", display: "flex", gap: 6, flexWrap: "wrap", background: "rgba(7,9,15,0.95)" }}>
@@ -87,6 +109,7 @@ export const WorldView: React.FC = () => {
                 <button
                   key={code}
                   onClick={() => handleSelectCountry(code)}
+                  onMouseEnter={() => code !== "US" && prefetchWorldLeaders(c.name)}
                   style={{
                     padding: "3px 10px",
                     background: isSelected ? "rgba(184,148,60,0.18)" : "rgba(255,255,255,0.03)",
