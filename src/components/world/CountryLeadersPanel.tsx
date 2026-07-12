@@ -33,7 +33,7 @@ const CardSkeleton: React.FC = () => (
   <div style={{ minWidth: 240, height: 168, background: SURFACE, border: `1px solid ${BORDER}`, borderRadius: 12, opacity: 0.6 }} className="animate-pulse" />
 );
 
-const LeaderCard: React.FC<{ leader: WorldLeader }> = ({ leader }) => (
+const LeaderCard: React.FC<{ leader: WorldLeader; onClick?: () => void }> = ({ leader, onClick }) => (
   <div
     style={{
       minWidth: 240,
