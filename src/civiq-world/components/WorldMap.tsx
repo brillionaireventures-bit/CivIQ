@@ -108,6 +108,28 @@ export const WorldMap: React.FC<WorldMapProps> = ({
       markersRef.current[c.code] = marker;
     });
 
+    // Idle auto-rotation
+    const spin = () => {
+      if (pausedRef.current || userInteractingRef.current) return;
+      if (map.getZoom() > 3) return;
+      const center = map.getCenter();
+      center.lng -= 8;
+      map.easeTo({ center, duration: 6000, easing: (n) => n });
+    };
+    map.on("moveend", spin);
+    const markInteracting = () => { userInteractingRef.current = true; };
+    const clearInteracting = () => {
+      userInteractingRef.current = false;
+      setTimeout(() => { if (!pausedRef.current) spin(); }, 3000);
+    };
+    map.on("mousedown", markInteracting);
+    map.on("touchstart", markInteracting);
+    map.on("wheel", markInteracting);
+    map.on("mouseup", clearInteracting);
+    map.on("touchend", clearInteracting);
+    // kick off
+    map.once("load", () => { spin(); onMapReady?.(map); });
+
     return () => {
       Object.values(markersRef.current).forEach((m) => m.remove());
       markersRef.current = {};
@@ -116,6 +138,21 @@ export const WorldMap: React.FC<WorldMapProps> = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  // Resume spin when unpaused
+  useEffect(() => {
+    if (paused) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const t = setTimeout(() => {
+      if (!pausedRef.current && !userInteractingRef.current) {
+        const center = map.getCenter();
+        center.lng -= 8;
+        map.easeTo({ center, duration: 6000, easing: (n) => n });
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [paused]);
 
   // Highlight + fly to selected country
   useEffect(() => {
