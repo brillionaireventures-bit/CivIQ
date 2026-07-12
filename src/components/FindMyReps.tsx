@@ -256,6 +256,17 @@ export function FindMyReps() {
             splitDistricts={result.splitZip?.districts}
             onSwitchToAddress={() => { setMode("address"); reset(); }}
           />
+          {zip && /^\d{5}/.test(zip) && (
+            <button
+              type="button"
+              onClick={() => navigate(`/world?zip=${zip.slice(0, 5)}`)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90"
+              style={{ background: "#1D6FE8" }}
+            >
+              <Globe2 className="h-4 w-4" />
+              View on the Globe
+            </button>
+          )}
           {isEmpty && !error && (
             <p className="text-xs text-muted-foreground">No representatives matched. Try a different address.</p>
           )}
