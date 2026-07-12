@@ -43,11 +43,13 @@ const partyLabelFull = { D: "Democrat", R: "Republican", I: "Independent" } as c
 type Mode = "address" | "zip";
 
 export function FindMyReps() {
+  const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("address");
   const [street, setStreet] = useState("");
   const [city, setCity] = useState("");
   const [stateCode, setStateCode] = useState("");
   const [zip, setZip] = useState("");
+  const [openGlobe, setOpenGlobe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [geoLoading, setGeoLoading] = useState(false);
   const [result, setResult] = useState<RepLookupResult | null>(null);
