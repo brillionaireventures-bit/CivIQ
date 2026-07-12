@@ -297,7 +297,7 @@ export const CountryLeadersPanel: React.FC<Props> = ({ country, onLeaderClick })
             ) : regional && regional.leaders.length > 0 ? (
               <HScroll>
                 {regional.leaders.map((l, i) => (
-                  <LeaderCard key={`${l.name}-${i}`} leader={l} />
+                  <LeaderCard key={`${l.name}-${i}`} leader={l} onClick={onLeaderClick ? () => onLeaderClick(l) : undefined} />
                 ))}
               </HScroll>
             ) : (
