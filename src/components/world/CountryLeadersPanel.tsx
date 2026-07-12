@@ -10,6 +10,7 @@ import { LocalSearchView } from "@/civiq-world/components/LocalSearchView";
 
 interface Props {
   country: CountryProfile;
+  onLeaderClick?: (leader: WorldLeader) => void;
 }
 
 const NAVY = "#0A0E1A";
@@ -32,8 +33,12 @@ const CardSkeleton: React.FC = () => (
   <div style={{ minWidth: 240, height: 168, background: SURFACE, border: `1px solid ${BORDER}`, borderRadius: 12, opacity: 0.6 }} className="animate-pulse" />
 );
 
-const LeaderCard: React.FC<{ leader: WorldLeader }> = ({ leader }) => (
+const LeaderCard: React.FC<{ leader: WorldLeader; onClick?: () => void }> = ({ leader, onClick }) => (
   <div
+    onClick={onClick}
+    role={onClick ? "button" : undefined}
+    tabIndex={onClick ? 0 : undefined}
+    onKeyDown={onClick ? (e) => { if (e.key === "Enter") onClick(); } : undefined}
     style={{
       minWidth: 240,
       maxWidth: 260,
@@ -45,6 +50,7 @@ const LeaderCard: React.FC<{ leader: WorldLeader }> = ({ leader }) => (
       flexDirection: "column",
       gap: 8,
       flexShrink: 0,
+      cursor: onClick ? "pointer" : "default",
     }}
   >
     <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -132,7 +138,7 @@ const HScroll: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 6 }}>{children}</div>
 );
 
-export const CountryLeadersPanel: React.FC<Props> = ({ country }) => {
+export const CountryLeadersPanel: React.FC<Props> = ({ country, onLeaderClick }) => {
   const isUS = country.code === "US";
 
   const [national, setNational] = useState<WorldLeadersResponse | null>(null);
@@ -212,7 +218,7 @@ export const CountryLeadersPanel: React.FC<Props> = ({ country }) => {
         ) : national && national.leaders.length > 0 ? (
           <HScroll>
             {national.leaders.map((l, i) => (
-              <LeaderCard key={`${l.name}-${i}`} leader={l} />
+              <LeaderCard key={`${l.name}-${i}`} leader={l} onClick={onLeaderClick ? () => onLeaderClick(l) : undefined} />
             ))}
           </HScroll>
         ) : (
@@ -291,7 +297,7 @@ export const CountryLeadersPanel: React.FC<Props> = ({ country }) => {
             ) : regional && regional.leaders.length > 0 ? (
               <HScroll>
                 {regional.leaders.map((l, i) => (
-                  <LeaderCard key={`${l.name}-${i}`} leader={l} />
+                  <LeaderCard key={`${l.name}-${i}`} leader={l} onClick={onLeaderClick ? () => onLeaderClick(l) : undefined} />
                 ))}
               </HScroll>
             ) : (
