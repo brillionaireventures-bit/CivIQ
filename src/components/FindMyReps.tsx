@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Loader2, MapPin, Navigation, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Loader2, MapPin, Navigation, AlertTriangle, CheckCircle2, Globe2 } from "lucide-react";
 import { RepIQModal, type RepIQRep } from "@/components/RepIQModal";
 import { z } from "zod";
 import {
@@ -42,11 +43,13 @@ const partyLabelFull = { D: "Democrat", R: "Republican", I: "Independent" } as c
 type Mode = "address" | "zip";
 
 export function FindMyReps() {
+  const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("address");
   const [street, setStreet] = useState("");
   const [city, setCity] = useState("");
   const [stateCode, setStateCode] = useState("");
   const [zip, setZip] = useState("");
+  const [openGlobe, setOpenGlobe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [geoLoading, setGeoLoading] = useState(false);
   const [result, setResult] = useState<RepLookupResult | null>(null);
@@ -82,6 +85,10 @@ export function FindMyReps() {
     const parsed = zipSchema.safeParse(zip);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Invalid ZIP");
+      return;
+    }
+    if (openGlobe) {
+      navigate(`/world?zip=${parsed.data}`);
       return;
     }
     runLookup(fetchRepresentativesByZip(parsed.data));
@@ -215,9 +222,21 @@ export function FindMyReps() {
       )}
 
       {mode === "zip" && (
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          ZIP-only lookup can be wrong for ~10% of addresses near district boundaries. For an exact match, use Address mode.
-        </p>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <p className="text-[11px] text-muted-foreground">
+            ZIP-only lookup can be wrong for ~10% of addresses near district boundaries. For an exact match, use Address mode.
+          </p>
+          <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={openGlobe}
+              onChange={(e) => setOpenGlobe(e.target.checked)}
+              className="h-3 w-3 accent-[#1D6FE8]"
+            />
+            <Globe2 className="h-3 w-3" />
+            Skip list — open globe
+          </label>
+        </div>
       )}
 
       {error && (
@@ -237,6 +256,17 @@ export function FindMyReps() {
             splitDistricts={result.splitZip?.districts}
             onSwitchToAddress={() => { setMode("address"); reset(); }}
           />
+          {zip && /^\d{5}/.test(zip) && (
+            <button
+              type="button"
+              onClick={() => navigate(`/world?zip=${zip.slice(0, 5)}`)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90"
+              style={{ background: "#1D6FE8" }}
+            >
+              <Globe2 className="h-4 w-4" />
+              View on the Globe
+            </button>
+          )}
           {isEmpty && !error && (
             <p className="text-xs text-muted-foreground">No representatives matched. Try a different address.</p>
           )}
