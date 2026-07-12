@@ -138,7 +138,7 @@ const HScroll: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 6 }}>{children}</div>
 );
 
-export const CountryLeadersPanel: React.FC<Props> = ({ country }) => {
+export const CountryLeadersPanel: React.FC<Props> = ({ country, onLeaderClick }) => {
   const isUS = country.code === "US";
 
   const [national, setNational] = useState<WorldLeadersResponse | null>(null);
