@@ -222,9 +222,21 @@ export function FindMyReps() {
       )}
 
       {mode === "zip" && (
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          ZIP-only lookup can be wrong for ~10% of addresses near district boundaries. For an exact match, use Address mode.
-        </p>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <p className="text-[11px] text-muted-foreground">
+            ZIP-only lookup can be wrong for ~10% of addresses near district boundaries. For an exact match, use Address mode.
+          </p>
+          <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={openGlobe}
+              onChange={(e) => setOpenGlobe(e.target.checked)}
+              className="h-3 w-3 accent-[#1D6FE8]"
+            />
+            <Globe2 className="h-3 w-3" />
+            Skip list — open globe
+          </label>
+        </div>
       )}
 
       {error && (
