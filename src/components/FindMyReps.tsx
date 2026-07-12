@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Loader2, MapPin, Navigation, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Loader2, MapPin, Navigation, AlertTriangle, CheckCircle2, Globe2 } from "lucide-react";
 import { RepIQModal, type RepIQRep } from "@/components/RepIQModal";
 import { z } from "zod";
 import {
