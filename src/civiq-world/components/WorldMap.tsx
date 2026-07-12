@@ -57,85 +57,94 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   // Initialize map once token arrives
   useEffect(() => {
     if (!token || !containerRef.current || mapRef.current) return;
-    mapboxgl.accessToken = token;
-    const map = new mapboxgl.Map({
-      container: containerRef.current,
-      style: "mapbox://styles/mapbox/dark-v11",
-      projection: "globe" as never,
-      center: [0, 20],
-      zoom: 1.3,
-      attributionControl: false,
-    });
-    mapRef.current = map;
-
-    map.on("style.load", () => {
-      map.setFog({
-        color: "rgb(10, 14, 26)",
-        "high-color": "rgb(20, 25, 40)",
-        "horizon-blend": 0.05,
-        "space-color": "rgb(7, 9, 15)",
-        "star-intensity": 0.6,
-      } as never);
-    });
-
-    // Build a marker per country with stability-colored dot
-    Object.values(countries).forEach((c) => {
-      const el = document.createElement("div");
-      el.style.cssText = `
-        width: 14px; height: 14px; border-radius: 50%;
-        background: ${getStabilityColor(c.stabilityIndex)};
-        border: 2px solid rgba(240,216,120,0.85);
-        cursor: pointer;
-        box-shadow: 0 0 12px ${getStabilityColor(c.stabilityIndex)}55;
-        transition: transform 0.15s ease;
-      `;
-      el.title = c.name;
-      el.addEventListener("mouseenter", () => {
-        el.style.transform = "scale(1.4)";
-        if (!prefetchedRef.current.has(c.code)) {
-          prefetchedRef.current.add(c.code);
-          void prefetchCountry(c);
-        }
+    if (token.startsWith("sk.")) {
+      setError("Map unavailable: public token required");
+      return;
+    }
+    try {
+      mapboxgl.accessToken = token;
+      const map = new mapboxgl.Map({
+        container: containerRef.current,
+        style: "mapbox://styles/mapbox/dark-v11",
+        projection: "globe" as never,
+        center: [0, 20],
+        zoom: 1.3,
+        attributionControl: false,
       });
-      el.addEventListener("mouseleave", () => {
-        el.style.transform = "scale(1)";
-      });
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        onSelectCountry(c.code);
-      });
-      const marker = new mapboxgl.Marker({ element: el }).setLngLat([c.lng, c.lat]).addTo(map);
-      markersRef.current[c.code] = marker;
-    });
+      mapRef.current = map;
 
-    // Idle auto-rotation
-    const spin = () => {
-      if (pausedRef.current || userInteractingRef.current) return;
-      if (map.getZoom() > 3) return;
-      const center = map.getCenter();
-      center.lng -= 8;
-      map.easeTo({ center, duration: 6000, easing: (n) => n });
-    };
-    map.on("moveend", spin);
-    const markInteracting = () => { userInteractingRef.current = true; };
-    const clearInteracting = () => {
-      userInteractingRef.current = false;
-      setTimeout(() => { if (!pausedRef.current) spin(); }, 3000);
-    };
-    map.on("mousedown", markInteracting);
-    map.on("touchstart", markInteracting);
-    map.on("wheel", markInteracting);
-    map.on("mouseup", clearInteracting);
-    map.on("touchend", clearInteracting);
-    // kick off
-    map.once("load", () => { spin(); onMapReady?.(map); });
+      map.on("style.load", () => {
+        map.setFog({
+          color: "rgb(10, 14, 26)",
+          "high-color": "rgb(20, 25, 40)",
+          "horizon-blend": 0.05,
+          "space-color": "rgb(7, 9, 15)",
+          "star-intensity": 0.6,
+        } as never);
+      });
 
-    return () => {
-      Object.values(markersRef.current).forEach((m) => m.remove());
-      markersRef.current = {};
-      map.remove();
-      mapRef.current = null;
-    };
+      // Build a marker per country with stability-colored dot
+      Object.values(countries).forEach((c) => {
+        const el = document.createElement("div");
+        el.style.cssText = `
+          width: 14px; height: 14px; border-radius: 50%;
+          background: ${getStabilityColor(c.stabilityIndex)};
+          border: 2px solid rgba(240,216,120,0.85);
+          cursor: pointer;
+          box-shadow: 0 0 12px ${getStabilityColor(c.stabilityIndex)}55;
+          transition: transform 0.15s ease;
+        `;
+        el.title = c.name;
+        el.addEventListener("mouseenter", () => {
+          el.style.transform = "scale(1.4)";
+          if (!prefetchedRef.current.has(c.code)) {
+            prefetchedRef.current.add(c.code);
+            void prefetchCountry(c);
+          }
+        });
+        el.addEventListener("mouseleave", () => {
+          el.style.transform = "scale(1)";
+        });
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          onSelectCountry(c.code);
+        });
+        const marker = new mapboxgl.Marker({ element: el }).setLngLat([c.lng, c.lat]).addTo(map);
+        markersRef.current[c.code] = marker;
+      });
+
+      // Idle auto-rotation
+      const spin = () => {
+        if (pausedRef.current || userInteractingRef.current) return;
+        if (map.getZoom() > 3) return;
+        const center = map.getCenter();
+        center.lng -= 8;
+        map.easeTo({ center, duration: 6000, easing: (n) => n });
+      };
+      map.on("moveend", spin);
+      const markInteracting = () => { userInteractingRef.current = true; };
+      const clearInteracting = () => {
+        userInteractingRef.current = false;
+        setTimeout(() => { if (!pausedRef.current) spin(); }, 3000);
+      };
+      map.on("mousedown", markInteracting);
+      map.on("touchstart", markInteracting);
+      map.on("wheel", markInteracting);
+      map.on("mouseup", clearInteracting);
+      map.on("touchend", clearInteracting);
+      // kick off
+      map.once("load", () => { spin(); onMapReady?.(map); });
+
+      return () => {
+        Object.values(markersRef.current).forEach((m) => m.remove());
+        markersRef.current = {};
+        map.remove();
+        mapRef.current = null;
+      };
+    } catch (e) {
+      setError("Map unavailable");
+      console.error("[WorldMap] init failed", e);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
