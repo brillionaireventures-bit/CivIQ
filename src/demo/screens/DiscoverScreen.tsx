@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Globe } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import { supabase } from "@/integrations/supabase/client";
 import { smartFetch } from "@/lib/smartFetch";
@@ -7,6 +8,7 @@ import { LiveNewsTicker, type TickerItem } from "../components/discover/LiveNews
 import { TopicOfTheDay, type TopicOfDay } from "../components/discover/TopicOfTheDay";
 import { LeaderOfTheDay, type LeaderOfDay } from "../components/discover/LeaderOfTheDay";
 import { QuizOfferCTA } from "../components/discover/QuizOfferCTA";
+import { GlobalLeadersModal } from "../components/discover/GlobalLeadersModal";
 import { PostCard } from "@/feed/components/PostCard";
 import { useAllUsers, useFeed } from "@/feed/FeedContext";
 import { sortFeed } from "@/feed/data";
@@ -22,6 +24,34 @@ const SectionSkeleton = ({ h = 140 }: { h?: number }) => (
   <div className="animate-pulse rounded-2xl" style={{ background: "#111827", border: "1px solid #1E2D45", height: h }} />
 );
 
+const GlobalLeadersTile = ({ onClick }: { onClick: () => void }) => (
+  <button
+    onClick={onClick}
+    className="flex w-full items-center justify-between rounded-2xl px-4 py-4 transition-colors"
+    style={{ background: "#111827", border: "1px solid #1E2D45" }}
+    onMouseOver={(e) => (e.currentTarget.style.background = "#162032")}
+    onMouseOut={(e) => (e.currentTarget.style.background = "#111827")}
+  >
+    <div className="flex items-center gap-3">
+      <div
+        className="flex h-10 w-10 items-center justify-center rounded-full"
+        style={{ background: "#1D6FE822", border: "1px solid #1D6FE855" }}
+      >
+        <Globe size={20} color="#1D6FE8" />
+      </div>
+      <div>
+        <div className="text-sm font-semibold" style={{ color: "#F9FAFB", fontFamily: "'DM Sans', sans-serif" }}>
+          Explore global leaders
+        </div>
+        <div className="text-xs" style={{ color: "#8899BB", fontFamily: "'DM Sans', sans-serif" }}>
+          Tap to view the world map
+        </div>
+      </div>
+    </div>
+    <span style={{ color: "#1D6FE8", fontSize: 18 }}>›</span>
+  </button>
+);
+
 export const DiscoverScreen = () => {
   const { registerScrollContainer } = useDemo();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -30,6 +60,7 @@ export const DiscoverScreen = () => {
   const [ticker, setTicker] = useState<TickerItem[]>([]);
   const [daily, setDaily] = useState<DailyDiscovery | null>(null);
   const [loading, setLoading] = useState(true);
+  const [globeOpen, setGlobeOpen] = useState(false);
 
   const { posts } = useFeed();
   const users = useAllUsers();
@@ -110,6 +141,8 @@ export const DiscoverScreen = () => {
         </div>
 
         <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 pb-24 md:px-8">
+          <GlobalLeadersTile onClick={() => setGlobeOpen(true)} />
+
           {loading || !daily ? (
             <>
               <SectionSkeleton h={220} />
@@ -150,6 +183,8 @@ export const DiscoverScreen = () => {
           </div>
         </div>
       </div>
+
+      <GlobalLeadersModal open={globeOpen} onClose={() => setGlobeOpen(false)} />
     </div>
   );
 };
