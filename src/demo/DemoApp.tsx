@@ -39,7 +39,10 @@ const ScreenSwitcher = () => {
   const goNext = () => idx < TAB_ORDER.length - 1 && setTab(TAB_ORDER[idx + 1]);
 
   return (
-    <div className="absolute inset-0 overflow-hidden pb-14">
+    <div
+      className="absolute inset-0 overflow-hidden"
+      style={{ paddingBottom: "calc(72px + env(safe-area-inset-bottom))" }}
+    >
       <SwipeNavigator
         onSwipeLeft={goNext}
         onSwipeRight={goPrev}

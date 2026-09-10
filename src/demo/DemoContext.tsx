@@ -1,4 +1,4 @@
-import { createContext, ReactNode, RefObject, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, ReactNode, RefObject, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { RepIQRep } from "@/components/RepIQModal";
 
 export type DemoTab = "home" | "feed" | "discover" | "track" | "library";
@@ -43,12 +43,41 @@ export interface DemoState {
 export const DemoContext = createContext<DemoState | null>(null);
 const Ctx = DemoContext;
 
+const TAB_IDS: DemoTab[] = ["home", "feed", "discover", "track", "library"];
+
+/** Reads a saved list of ids, tolerating missing or corrupted storage. */
+export function readSavedIds(key: string, fallback: string[] = []): string[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export const DemoProvider = ({ children }: { children: ReactNode }) => {
-  const [tab, setTab] = useState<DemoTab>("home");
+  const [tab, setTab] = useState<DemoTab>(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab") as DemoTab | null;
+    return requested && TAB_IDS.includes(requested) ? requested : "home";
+  });
   const [selectedRepId, setSelectedRepId] = useState<string | null>(null);
-  const [trackedRepIds, setTrackedRepIds] = useState<string[]>(["r1"]);
+  const [trackedRepIds, setTrackedRepIds] = useState<string[]>(() => readSavedIds("civiq:tracked-reps", ["r1"]));
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
-  const [completedGuides, setCompletedGuides] = useState<string[]>([]);
+  const [completedGuides, setCompletedGuides] = useState<string[]>(() => readSavedIds("civiq:completed-guides"));
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("civiq:tracked-reps", JSON.stringify(trackedRepIds));
+    } catch { /* storage unavailable */ }
+  }, [trackedRepIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("civiq:completed-guides", JSON.stringify(completedGuides));
+    } catch { /* storage unavailable */ }
+  }, [completedGuides]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const [activeRep, setActiveRep] = useState<RepIQRep | null>(null);

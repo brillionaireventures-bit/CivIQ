@@ -64,10 +64,15 @@ export function FindMyReps() {
   async function runLookup(p: Promise<RepLookupResult>) {
     setLoading(true);
     reset();
-    const r = await p;
-    if (r.error) setError(r.error);
-    setResult(r);
-    setLoading(false);
+    try {
+      const r = await p;
+      if (r.error) setError(r.error);
+      setResult(r);
+    } catch {
+      setError("We couldn’t reach the lookup service. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   function onAddressSubmit(e: React.FormEvent) {
