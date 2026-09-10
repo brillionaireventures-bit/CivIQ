@@ -1,5 +1,7 @@
 /* © 2026 Brillionaire Ventures — CivIQ™ proprietary. See /terms. */
 import { createRoot } from "react-dom/client";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
+import { initializeNative } from "./lib/native";
 import App from "./App.tsx";
 import "./index.css";
 
@@ -10,4 +12,10 @@ console.log(
   "\nThis is proprietary code. Unauthorized copying, reproduction, or reuse is prohibited.\nLicensing & inquiries: brillionaireventures@gmail.com"
 );
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <AppErrorBoundary>
+    <App />
+  </AppErrorBoundary>,
+);
+
+void initializeNative().catch(() => console.warn("Native integration unavailable."));

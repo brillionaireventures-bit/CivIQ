@@ -1,3 +1,4 @@
+import type * as GeoJSON from "geojson";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type mapboxgl from "mapbox-gl";
 import { useSearchParams } from "react-router-dom";
