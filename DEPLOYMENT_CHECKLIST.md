@@ -1,6 +1,6 @@
 # Deployment Checklist
 
-## Secrets (Lovable Cloud → Connectors)
+## Secrets (Supabase → Edge Functions → Secrets)
 - [ ] `NEWSDATA_KEY`
 - [ ] `OPENSTATES_KEY`
 - [ ] `GOOGLE_CIVIC_KEY` (for ballot-measures)
@@ -12,7 +12,7 @@
 - [ ] `MAPBOX_TOKEN`
 
 ## Edge functions
-Functions deploy automatically on Lovable Cloud. No CLI step required.
+Deploy with the Supabase CLI: `supabase functions deploy`.
 
 ## Smoke tests
 - [ ] `/` loads without console errors

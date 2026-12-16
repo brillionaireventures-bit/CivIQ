@@ -2,7 +2,7 @@
 
 ## Architecture
 - React 18 + Vite + TypeScript + Tailwind
-- Lovable Cloud (Supabase) for edge functions, auth, storage
+- Supabase for edge functions, auth, storage
 - All third-party API calls routed through edge functions under `supabase/functions/*`
 
 ## Caching
@@ -20,10 +20,10 @@ TTLs live in `src/lib/ttl.ts`. Raise them for stable data.
 - `src/lib/types.ts` — shared interfaces + `ApiError`.
 
 ## Edge functions
-Located in `supabase/functions/`. Each has its own `index.ts` and shares CORS via `_shared/cors.ts`. Deploys happen automatically on Lovable Cloud.
+Located in `supabase/functions/`. Each has its own `index.ts` and shares CORS via `_shared/cors.ts`. Deploy with `supabase functions deploy`.
 
 ## FAQ
-- **News not loading?** Verify `NEWSDATA_KEY` in Cloud secrets.
+- **News not loading?** Verify `NEWSDATA_KEY` in your Supabase function secrets.
 - **Officials missing?** Check `OPENSTATES_KEY` and that the zip is a valid US zip.
 - **Slow?** Raise TTLs in `src/lib/ttl.ts` for stable data.
 - **429 errors?** Reduce request frequency or upgrade the upstream API tier.

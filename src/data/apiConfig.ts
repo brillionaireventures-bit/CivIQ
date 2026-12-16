@@ -1,5 +1,5 @@
 // Frontend config for the Congress API.
-// The api.data.gov key lives in the backend (Lovable Cloud secret: API_DATA_GOV_KEY)
+// The api.data.gov key lives in the backend (Supabase function secret: API_DATA_GOV_KEY)
 // and is used by the `congress-api` edge function. The browser never sees it.
 
 import { supabase } from "@/integrations/supabase/client";
