@@ -1,4 +1,4 @@
-project_id = "xkikuhhlhddpmbmqlgqe"
+project_id = "cxqvzrcnpaieoifwnsfw"
 
 [functions.fetch-news-background]
 verify_jwt = false
@@ -40,4 +40,7 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.district-boundary]
+verify_jwt = false
+
+[functions.mapbox-static]
 verify_jwt = false
