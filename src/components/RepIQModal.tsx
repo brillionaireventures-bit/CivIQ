@@ -16,11 +16,10 @@ import {
 import { getMember, type MemberDetail } from "@/services/congressService";
 import { getDistrictStats, type DistrictStats } from "@/services/censusService";
 import { getCampaignFinance, type CampaignTotals } from "@/services/fecService";
-import { BipartisanArcGauge } from "@/components/repiq/BipartisanArcGauge";
 import { SponsoredBillsList } from "@/components/repiq/SponsoredBillsList";
 import { InAppBrowserSheet } from "@/components/repiq/InAppBrowserSheet";
 import { RepVotesList } from "@/components/repiq/RepVotesList";
-import { RepBio } from "@/components/repiq/RepBio";
+import { RepOverview } from "@/components/repiq/RepOverview";
 
 export interface RepIQRep {
   name: string;
@@ -90,20 +89,15 @@ export const RepIQModal = ({ open, onClose, rep }: Props) => {
       return;
     }
     let cancelled = false;
-    let timer: number | undefined;
-    const load = async () => {
-      setMemberLoading(true);
-      const m = await getMember(bioguideId);
+    setMemberLoading(true);
+    getMember(bioguideId).then((m) => {
       if (!cancelled) {
         setMember(m);
         setMemberLoading(false);
       }
-    };
-    load();
-    timer = window.setInterval(load, 60_000);
+    });
     return () => {
       cancelled = true;
-      if (timer) window.clearInterval(timer);
     };
   }, [open, bioguideId]);
 
@@ -164,8 +158,6 @@ export const RepIQModal = ({ open, onClose, rep }: Props) => {
       };
     }).filter((v) => v.billTitle); // never render an empty title
   }, [demoRep]);
-
-  const bipartisan = member?.bipartisanScore ?? demoRep?.bipartisanScore ?? null;
 
   if (!open || !rep) return null;
 
@@ -270,72 +262,17 @@ export const RepIQModal = ({ open, onClose, rep }: Props) => {
                   </p>
                 </div>
               )}
-              <BipartisanArcGauge value={bipartisan} loading={memberLoading} />
-
-              {bioguideId && (
-                <Section title="About">
-                  <RepBio bioguideId={bioguideId} />
-                </Section>
-              )}
-
-              {/* District stats */}
-              <Section title="District">
-                {statsLoading ? (
-                  <SkelGrid />
-                ) : stats ? (
-                  <div className="grid grid-cols-3 gap-2">
-                    <StatCard label="Population" value={fmtNum(stats.population)} />
-                    <StatCard
-                      label="Median income"
-                      value={stats.medianIncome ? `$${fmtNum(stats.medianIncome)}` : "—"}
-                    />
-                    <StatCard
-                      label="Below poverty"
-                      value={stats.povertyCount ? fmtNum(stats.povertyCount) : "—"}
-                    />
-                  </div>
-                ) : (
-                  <Hidden />
-                )}
-              </Section>
-
-              {/* Committees */}
-              <Section title="Committees">
-                {memberLoading ? (
-                  <SkelLines />
-                ) : member?.committees?.length ? (
-                  <ul className="space-y-1.5">
-                    {member.committees.slice(0, 6).map((c, i) => (
-                      <li
-                        key={i}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-2.5 py-1.5"
-                      >
-                        <span className="text-xs font-semibold leading-tight">{c.name}</span>
-                        <span className="rounded-full border border-border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-                          {c.role}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <Hidden />
-                )}
-              </Section>
-
-              {/* Campaign finance */}
-              <Section title="Campaign finance">
-                {financeLoading ? (
-                  <SkelGrid />
-                ) : finance ? (
-                  <div className="grid grid-cols-3 gap-2">
-                    <StatCard label="Raised" value={`$${fmtNum(finance.receipts)}`} />
-                    <StatCard label="Spent" value={`$${fmtNum(finance.disbursements)}`} />
-                    <StatCard label="Top source" value={finance.topCategory} small />
-                  </div>
-                ) : (
-                  <Hidden />
-                )}
-              </Section>
+              <RepOverview
+                bioguideId={bioguideId}
+                member={member}
+                memberLoading={memberLoading}
+                stats={stats}
+                statsLoading={statsLoading}
+                finance={finance}
+                financeLoading={financeLoading}
+                color={color}
+                onShowVotes={() => setTab("votes")}
+              />
             </div>
           )}
 

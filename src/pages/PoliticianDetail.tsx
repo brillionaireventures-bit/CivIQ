@@ -8,7 +8,6 @@ import {
   fetchDistrictDemographics,
   fetchCandidateFinance,
   searchFecCandidate,
-  fetchRecentVotesForMember,
   partyCode,
   deriveChamber,
   latestTermEndYear,
@@ -22,16 +21,10 @@ import {
 import { stateGeo, stateCode, mapboxStaticUrl } from "@/data/stateGeo";
 import { FallbackBanner } from "@/components/FallbackBanner";
 import { RepBio } from "@/components/repiq/RepBio";
+import { fetchPartyAlignment, fetchRecentVotesForMember, type PartyAlignment } from "@/services/rollCallService";
 import { getMemberCommittees } from "@/services/legislatorProfileService";
 
 const partyLabel = { D: "Democrat", R: "Republican", I: "Independent" } as const;
-
-// Deterministic 40-85% pseudo score from bioguideId (clearly labeled sample data)
-function sampleBipartisanScore(id: string): number {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return 40 + (h % 46);
-}
 
 const SAMPLE_FUNDERS = [
   "ActBlue / WinRed (aggregate)",
@@ -69,6 +62,7 @@ export default function PoliticianDetail() {
   const [financeFallback, setFinanceFallback] = useState(false);
   const [votes, setVotes] = useState<VoteRecord[] | null>(null);
   const [rosterCommittees, setRosterCommittees] = useState<string[]>([]);
+  const [alignment, setAlignment] = useState<PartyAlignment | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -169,6 +163,9 @@ export default function PoliticianDetail() {
     fetchRecentVotesForMember(bioguideId, ch, name, member.state, 10).then((v) => {
       if (!cancelled) setVotes(v);
     });
+    fetchPartyAlignment(bioguideId, ch, name, member.state).then((a) => {
+      if (!cancelled) setAlignment(a);
+    });
     return () => {
       cancelled = true;
     };
@@ -197,7 +194,6 @@ export default function PoliticianDetail() {
   const chamber = deriveChamber(member);
   const title = chamber === "Senate" ? "Senator" : "Representative";
   const termEnd = latestTermEndYear(member);
-  const score = sampleBipartisanScore(bioguideId);
   const photo = member.depiction?.imageUrl;
   const phone = member.addressInformation?.phoneNumber;
   const website = member.officialWebsiteUrl;
@@ -331,24 +327,32 @@ export default function PoliticianDetail() {
           </p>
         </section>
 
-        {/* Bipartisan score */}
-        <section className="rounded-xl border border-border/60 bg-card p-4">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Bipartisan voting score
-            </h2>
-            <span className="font-display text-lg font-bold">{score}%</span>
-          </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full"
-              style={{ width: `${score}%`, backgroundColor: color }}
-            />
-          </div>
-          <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-            <Info className="h-3 w-3" /> Sample data — Congress.gov does not publish this metric.
-          </p>
-        </section>
+        {/* Party alignment, from recent roll calls */}
+        {alignment && (
+          <section className="rounded-xl border border-border/60 bg-card p-4">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Votes with own party
+              </h2>
+              <span className="font-display text-lg font-bold">
+                {Math.round((alignment.withParty / alignment.counted) * 100)}%
+              </span>
+            </div>
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full"
+                style={{ width: `${(alignment.withParty / alignment.counted) * 100}%`, backgroundColor: color }}
+              />
+            </div>
+            <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+              <Info className="h-3 w-3" /> From the {alignment.total} most recent roll-call votes
+              {alignment.splitVotes
+                ? `; sided with the other party on ${alignment.crossedOver} of ${alignment.splitVotes} party-line splits`
+                : ""}
+              .
+            </p>
+          </section>
+        )}
 
         {/* Committees */}
         <section>

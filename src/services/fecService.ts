@@ -16,6 +16,9 @@ export interface CampaignTotals {
   receipts: number;
   disbursements: number;
   topCategory: string;
+  individual?: number;
+  pacs?: number;
+  cycle?: number | null;
 }
 
 export async function searchCandidate(
@@ -44,11 +47,16 @@ export async function getTotals(candidateId: string): Promise<CampaignTotals | n
       candidateId,
       receipts: Number(t.receipts ?? 0),
       disbursements: Number(t.disbursements ?? 0),
-      topCategory: t.individual_contributions
-        ? "Individual contributions"
-        : t.other_political_committee_contributions
-          ? "PACs"
-          : "Other",
+      topCategory:
+        Number(t.individual_contributions ?? 0) >= Number(t.other_political_committee_contributions ?? 0) &&
+        Number(t.individual_contributions ?? 0) > 0
+          ? "Individual contributions"
+          : Number(t.other_political_committee_contributions ?? 0) > 0
+            ? "PACs"
+            : "Other",
+      individual: Number(t.individual_contributions ?? 0),
+      pacs: Number(t.other_political_committee_contributions ?? 0),
+      cycle: t.cycle ? Number(t.cycle) : null,
     };
   } catch {
     return null;

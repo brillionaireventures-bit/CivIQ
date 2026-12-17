@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
-import { fetchRecentVotesForMember, type VoteRecord } from "@/data/apiConfig";
+import type { VoteRecord } from "@/data/apiConfig";
+import { fetchRecentVotesForMember } from "@/services/rollCallService";
 import { getMember } from "@/services/congressService";
 
 export interface LiveFloorVote {
@@ -56,9 +57,11 @@ function fromVoteRecord(v: VoteRecord, i: number): LiveFloorVote {
     id: `${v.source}-${v.voteDate}-${v.billNumber}-${i}`,
     billId: billNumber ?? v.billNumber,
     billNumber,
-    billTitle: v.question || null,
+    // House vote types ("Yea-and-Nay", "Recorded Vote") aren't useful as titles;
+    // LegiScan's descriptions ("On Passage of the Bill") are.
+    billTitle: v.billTitle || (v.source === "legiscan" ? v.question : null) || null,
     billSummary: null,
-    category: null,
+    category: v.billTitle && v.source === "legiscan" ? v.question : null,
     congress: v.congress ?? null,
     voteDate: v.voteDate || null,
     position: v.memberPosition,
@@ -72,6 +75,6 @@ async function getLiveMemberVotes(bioguideId: string, limit: number): Promise<Li
   const m = await getMember(bioguideId);
   if (!m) return [];
   const chamber = m.chamber === "Senate" ? "Senate" : "House";
-  const votes = await fetchRecentVotesForMember(bioguideId, chamber, m.name, m.state, Math.min(limit, 15));
+  const votes = await fetchRecentVotesForMember(bioguideId, chamber, m.name, m.state, Math.min(limit, 30));
   return votes.map(fromVoteRecord);
 }
