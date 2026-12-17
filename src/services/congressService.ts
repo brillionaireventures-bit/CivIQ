@@ -22,11 +22,26 @@ export interface MemberDetail {
   district?: string | null;
   chamber: string; // "House" | "Senate"
   photo?: string | null;
-  bipartisanScore: number; // 0–100
   committees: { name: string; role: "Chair" | "Ranking Member" | "Member" }[];
   officialWebsite?: string | null;
   phone?: string | null;
   twitter?: string | null;
+  birthYear?: number | null;
+  /** Every term served, oldest first. */
+  terms: MemberTerm[];
+  sponsoredCount?: number | null;
+  cosponsoredCount?: number | null;
+  /** Leadership posts, e.g. "Speaker of the House", newest first. */
+  leadership: { type: string; congress?: number; current?: boolean }[];
+}
+
+export interface MemberTerm {
+  chamber: "House" | "Senate" | "";
+  congress?: number;
+  startYear?: number;
+  endYear?: number;
+  state?: string;
+  district?: string | number | null;
 }
 
 const STATE_NAME_TO_CODE: Record<string, string> = {
@@ -66,12 +81,6 @@ function pickCurrentTerm(terms: any): any {
   return [...arr].sort((a, b) => (b?.startYear ?? 0) - (a?.startYear ?? 0))[0] ?? {};
 }
 
-/** Deterministic 0–100 hash so the gauge has a stable value when the API omits one. */
-function pseudoScore(seed: string): number {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return h % 101;
-}
 
 async function fetchCommittees(member: any): Promise<MemberDetail["committees"]> {
   // Congress.gov exposes committees only when nested on member-detail; not all
@@ -93,7 +102,36 @@ async function fetchCommittees(member: any): Promise<MemberDetail["committees"]>
     .filter((c) => c.name && c.name !== "Committee");
 }
 
-export async function getMember(bioguideId: string): Promise<MemberDetail | null> {
+const memberCache = new Map<string, { at: number; p: Promise<MemberDetail | null> }>();
+
+/** Member detail, shared by every component on the page for 10 minutes. */
+export function getMember(bioguideId: string): Promise<MemberDetail | null> {
+  const key = bioguideId.toUpperCase();
+  const hit = memberCache.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.p;
+  const p = loadMember(bioguideId).then((m) => {
+    if (!m) memberCache.delete(key);
+    return m;
+  });
+  memberCache.set(key, { at: Date.now(), p });
+  return p;
+}
+
+function toTerms(terms: any): MemberTerm[] {
+  const arr: any[] = Array.isArray(terms?.item) ? terms.item : Array.isArray(terms) ? terms : [];
+  return arr
+    .map((t) => ({
+      chamber: normalizeChamber(t?.chamber) as MemberTerm["chamber"],
+      congress: t?.congress,
+      startYear: t?.startYear,
+      endYear: t?.endYear,
+      state: toStateCode(t?.stateCode ?? t?.stateName),
+      district: t?.district ?? null,
+    }))
+    .sort((a, b) => (a.startYear ?? 0) - (b.startYear ?? 0));
+}
+
+async function loadMember(bioguideId: string): Promise<MemberDetail | null> {
   try {
     const raw = await call({ endpoint: "member-detail", memberId: bioguideId });
     const m = raw?.member ?? raw;
@@ -122,11 +160,18 @@ export async function getMember(bioguideId: string): Promise<MemberDetail | null
       district: term.district ?? m.district ?? null,
       chamber: normalizeChamber(chamberRaw),
       photo: m.depiction?.imageUrl ?? null,
-      bipartisanScore: pseudoScore(bioguideId),
       committees,
       officialWebsite: m.officialWebsiteUrl ?? null,
       phone,
       twitter: null,
+      birthYear: Number(m.birthYear) || null,
+      terms: toTerms(m.terms),
+      sponsoredCount: m.sponsoredLegislation?.count ?? null,
+      cosponsoredCount: m.cosponsoredLegislation?.count ?? null,
+      leadership: (Array.isArray(m.leadership) ? m.leadership : [])
+        .map((l: any) => ({ type: String(l?.type ?? ""), congress: l?.congress, current: !!l?.current }))
+        .filter((l: { type: string }) => l.type)
+        .sort((a: { congress?: number }, b: { congress?: number }) => (b.congress ?? 0) - (a.congress ?? 0)),
     };
   } catch (e) {
     console.warn("getMember failed", e);
@@ -141,26 +186,48 @@ export interface SponsoredBill {
   type?: string;
   number?: string;
   introduced?: string;
+  policyArea?: string | null;
+  latestAction?: string | null;
+  latestActionDate?: string | null;
 }
 
-export async function getSponsoredBills(bioguideId: string): Promise<SponsoredBill[]> {
-  try {
-    // Congress.gov mixes amendments (no type, number or title) into this list,
-    // and senators file many of them, so ask for more and keep only bills.
-    const raw = await call({ endpoint: "sponsored-legislation", memberId: bioguideId, limit: "75" });
-    const items = raw?.sponsoredLegislation ?? raw?.bills ?? [];
-    return items.filter((b) => b?.type && b?.number).slice(0, 10).map((b: any) => ({
-      id: `${b.congress}-${b.type}-${b.number}`,
-      title: (b.title ?? "").trim(),
-      congress: b.congress,
-      type: b.type,
-      number: b.number,
-      introduced: b.introducedDate,
-    }));
-  } catch (e) {
-    console.warn("getSponsoredBills failed", e);
-    return [];
+const billsCache = new Map<string, Promise<SponsoredBill[]>>();
+
+/**
+ * Up to 75 of the member's most recent sponsored bills and resolutions.
+ * Congress.gov mixes amendments (no type, number or title) into this list,
+ * and senators file many of them, so those are dropped.
+ */
+export function getSponsoredBills(bioguideId: string, limit = 10): Promise<SponsoredBill[]> {
+  const key = bioguideId.toUpperCase();
+  let p = billsCache.get(key);
+  if (!p) {
+    p = (async () => {
+      try {
+        const raw = await call({ endpoint: "sponsored-legislation", memberId: bioguideId, limit: "75" });
+        const items: Array<Record<string, any>> = raw?.sponsoredLegislation ?? raw?.bills ?? [];
+        return items
+          .filter((b) => b?.type && b?.number)
+          .map((b) => ({
+            id: `${b.congress}-${b.type}-${b.number}`,
+            title: String(b.title ?? "").trim(),
+            congress: b.congress,
+            type: b.type,
+            number: b.number,
+            introduced: b.introducedDate,
+            policyArea: b.policyArea?.name ?? null,
+            latestAction: b.latestAction?.text ?? null,
+            latestActionDate: b.latestAction?.actionDate ?? null,
+          }));
+      } catch (e) {
+        console.warn("getSponsoredBills failed", e);
+        billsCache.delete(key);
+        return [];
+      }
+    })();
+    billsCache.set(key, p);
   }
+  return p.then((list) => list.slice(0, limit));
 }
 
 export async function getBillTitle(

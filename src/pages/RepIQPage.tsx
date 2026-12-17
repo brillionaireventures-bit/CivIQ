@@ -5,10 +5,9 @@ import { getMember, type MemberDetail } from "@/services/congressService";
 import { getDistrictStats, type DistrictStats } from "@/services/censusService";
 import { getCampaignFinance, type CampaignTotals } from "@/services/fecService";
 import { normalizeParty, partyHex, partyLabel } from "@/data/civiq";
-import { BipartisanArcGauge } from "@/components/repiq/BipartisanArcGauge";
 import { SponsoredBillsList } from "@/components/repiq/SponsoredBillsList";
 import { RepVotesList } from "@/components/repiq/RepVotesList";
-import { RepBio } from "@/components/repiq/RepBio";
+import { RepOverview } from "@/components/repiq/RepOverview";
 import { InAppBrowserSheet } from "@/components/repiq/InAppBrowserSheet";
 
 type Tab = "overview" | "votes" | "contact";
@@ -22,27 +21,25 @@ const RepIQPage = () => {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<DistrictStats | null>(null);
   const [finance, setFinance] = useState<CampaignTotals | null>(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [financeLoading, setFinanceLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("overview");
   const [followed, setFollowed] = useState(false);
   const [browser, setBrowser] = useState<{ url: string; title?: string } | null>(null);
 
-  // Load member detail (and re-poll for fresh bipartisan score).
+  // Load member detail.
   useEffect(() => {
     if (!bioguideId) return;
     let cancelled = false;
     setLoading(true);
-    const load = async () => {
-      const m = await getMember(bioguideId);
+    getMember(bioguideId).then((m) => {
       if (!cancelled) {
         setMember(m);
         setLoading(false);
       }
-    };
-    load();
-    const t = window.setInterval(load, 60_000);
+    });
     return () => {
       cancelled = true;
-      window.clearInterval(t);
     };
   }, [bioguideId]);
 
@@ -50,11 +47,19 @@ const RepIQPage = () => {
   useEffect(() => {
     if (!member?.state) return;
     let cancelled = false;
+    setStatsLoading(true);
+    setFinanceLoading(true);
     getDistrictStats(member.state, member.chamber === "Senate" ? null : member.district).then((s) => {
-      if (!cancelled) setStats(s);
+      if (!cancelled) {
+        setStats(s);
+        setStatsLoading(false);
+      }
     });
     getCampaignFinance(member.name, member.state, member.chamber === "Senate" ? "S" : "H").then((f) => {
-      if (!cancelled) setFinance(f);
+      if (!cancelled) {
+        setFinance(f);
+        setFinanceLoading(false);
+      }
     });
     return () => {
       cancelled = true;
@@ -187,63 +192,16 @@ const RepIQPage = () => {
       {/* Body */}
       <main className="mx-auto max-w-3xl space-y-4 p-4">
         {tab === "overview" && (
-          <>
-            <BipartisanArcGauge value={member.bipartisanScore} loading={false} />
-
-            <Section title="About">
-              <RepBio bioguideId={member.bioguideId} />
-            </Section>
-
-            <Section title="District">
-              {stats ? (
-                <div className="grid grid-cols-3 gap-2">
-                  <StatCard label="Population" value={fmtNum(stats.population)} />
-                  <StatCard
-                    label="Median income"
-                    value={stats.medianIncome ? `$${fmtNum(stats.medianIncome)}` : "—"}
-                  />
-                  <StatCard
-                    label="Below poverty"
-                    value={stats.povertyCount ? fmtNum(stats.povertyCount) : "—"}
-                  />
-                </div>
-              ) : (
-                <Hidden />
-              )}
-            </Section>
-
-            <Section title="Committees">
-              {member.committees.length > 0 ? (
-                <ul className="space-y-1.5">
-                  {member.committees.slice(0, 8).map((c, i) => (
-                    <li
-                      key={i}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-2.5 py-1.5"
-                    >
-                      <span className="text-xs font-semibold leading-tight">{c.name}</span>
-                      <span className="rounded-full border border-border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-                        {c.role}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <Hidden />
-              )}
-            </Section>
-
-            <Section title="Campaign finance">
-              {finance ? (
-                <div className="grid grid-cols-3 gap-2">
-                  <StatCard label="Raised" value={`$${fmtNum(finance.receipts)}`} />
-                  <StatCard label="Spent" value={`$${fmtNum(finance.disbursements)}`} />
-                  <StatCard label="Top source" value={finance.topCategory} small />
-                </div>
-              ) : (
-                <Hidden />
-              )}
-            </Section>
-          </>
+          <RepOverview
+            bioguideId={bioguideId}
+            member={member}
+            stats={stats}
+            statsLoading={statsLoading}
+            finance={finance}
+            financeLoading={financeLoading}
+            color={color}
+            onShowVotes={() => setTab("votes")}
+          />
         )}
 
         {tab === "votes" && (
