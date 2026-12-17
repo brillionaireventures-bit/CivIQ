@@ -5,7 +5,11 @@
 import { getSecret } from "./env.ts";
 
 const CLAUDE_MODEL = Deno.env.get("CLAUDE_MODEL") || "claude-haiku-5-5";
-const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest";
+// Tried in order: a busy (503) or rate-limited (429) model falls through to the next.
+const GEMINI_MODELS = (Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest,gemini-flash-lite-latest")
+  .split(",")
+  .map((m) => m.trim())
+  .filter(Boolean);
 
 export type Provider = "claude" | "gemini";
 
@@ -76,9 +80,18 @@ export async function callGemini(req: GeminiRequest): Promise<AIResult> {
     generationConfig,
   };
   if (req.search) body.tools = [{ google_search: {} }];
+  let last: AIResult = { ok: false, text: "", status: 500, error: "no Gemini model configured" };
+  for (const model of GEMINI_MODELS) {
+    last = await geminiOnce(model, key, body);
+    if (last.ok || ![429, 500, 503].includes(last.status ?? 0)) return last;
+  }
+  return last;
+}
+
+async function geminiOnce(model: string, key: string, body: Record<string, unknown>): Promise<AIResult> {
   try {
     const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -87,7 +100,7 @@ export async function callGemini(req: GeminiRequest): Promise<AIResult> {
     );
     if (!r.ok) {
       const errBody = await r.text();
-      console.error("gemini error", r.status, errBody.slice(0, 300));
+      console.error("gemini error", model, r.status, errBody.slice(0, 300));
       return { ok: false, text: "", status: r.status, error: `Gemini ${r.status}` };
     }
     const data = await r.json();
