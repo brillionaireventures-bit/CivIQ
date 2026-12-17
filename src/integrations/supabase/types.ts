@@ -18,19 +18,20 @@ export type Database = {
         Row: {
           cache_key: string
           expires_at: string
-          payload: Json
+          payload: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cache_key: string
           expires_at: string
-          payload: Json
+          payload: NonNullable<Json>
           updated_at?: string
         }
         Update: {
           cache_key?: string
           expires_at?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
@@ -44,6 +45,7 @@ export type Database = {
           device_id: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           author_name?: string | null
           bill_id: string
@@ -70,6 +72,7 @@ export type Database = {
           id: string
           kind: string
         }
+        ComputedFields: never
         Insert: {
           bill_id: string
           created_at?: string
@@ -93,6 +96,7 @@ export type Database = {
           id: string
           source: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -113,6 +117,7 @@ export type Database = {
           created_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bioguide_id: string
           created_at?: string
@@ -138,6 +143,7 @@ export type Database = {
           title: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string
@@ -175,6 +181,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -213,6 +220,7 @@ export type Database = {
           quiz_id: string | null
           source_url: string | null
         }
+        ComputedFields: never
         Insert: {
           correct_answer?: string | null
           difficulty?: string | null
@@ -263,6 +271,7 @@ export type Database = {
           total_quizzes_completed: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           current_streak?: number | null
           id?: string
@@ -300,6 +309,7 @@ export type Database = {
           time_limit_seconds: number | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           bonus_points_perfect?: number | null
           category?: string | null
@@ -343,6 +353,7 @@ export type Database = {
           scheduled_date: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bill_id: string
           bill_number?: string | null
@@ -371,6 +382,7 @@ export type Database = {
           time_taken_seconds: number | null
           user_answer: string | null
         }
+        ComputedFields: never
         Insert: {
           attempt_id?: string | null
           id?: string
@@ -428,6 +440,7 @@ export type Database = {
           total_possible: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean | null
           completed_at?: string | null
@@ -485,6 +498,7 @@ export type Database = {
           vote_date: string | null
           yea_count: number | null
         }
+        ComputedFields: never
         Insert: {
           bill_number?: string | null
           bill_summary?: string | null
@@ -539,6 +553,7 @@ export type Database = {
           quiz_id: string | null
           source_url: string | null
         }
+        ComputedFields: never
         Insert: {
           difficulty?: string | null
           id?: string | null
