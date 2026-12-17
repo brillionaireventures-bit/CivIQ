@@ -72,7 +72,12 @@ export interface GeminiRequest extends AIRequest {
 export async function callGemini(req: GeminiRequest): Promise<AIResult> {
   const key = getSecret("GEMINI_API_KEY");
   if (!key) return { ok: false, text: "", status: 500, error: "GEMINI_API_KEY not configured" };
-  const generationConfig: Record<string, unknown> = { maxOutputTokens: req.maxTokens ?? 1024 };
+  // Newer Gemini models "think" before answering, and those thinking tokens count
+  // against maxOutputTokens. A cap sized for the answer alone cuts replies off
+  // mid-sentence, so give Gemini a much larger budget than Claude gets.
+  const generationConfig: Record<string, unknown> = {
+    maxOutputTokens: Math.max((req.maxTokens ?? 1024) * 8, 16384),
+  };
   if (req.json && !req.search) generationConfig.responseMimeType = "application/json";
   const body: Record<string, unknown> = {
     systemInstruction: { parts: [{ text: req.system }] },
@@ -104,7 +109,14 @@ async function geminiOnce(model: string, key: string, body: Record<string, unkno
       return { ok: false, text: "", status: r.status, error: `Gemini ${r.status}` };
     }
     const data = await r.json();
-    const text = (data.candidates?.[0]?.content?.parts ?? [])
+    const cand = data.candidates?.[0];
+    if (cand?.finishReason === "MAX_TOKENS") {
+      // A cut-off answer is worse than none; treat it as "busy" so the next model is tried.
+      console.error("gemini hit max tokens", model);
+      return { ok: false, text: "", status: 503, error: `Gemini ${model} ran out of tokens` };
+    }
+    const text = (cand?.content?.parts ?? [])
+      .filter((p: { thought?: boolean }) => !p.thought)
       .map((p: { text?: string }) => p.text ?? "")
       .join("");
     if (!text) return { ok: false, text: "", status: 502, error: "Gemini returned no text" };
