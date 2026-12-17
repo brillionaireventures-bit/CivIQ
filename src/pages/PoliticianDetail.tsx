@@ -21,6 +21,8 @@ import {
 } from "@/data/apiConfig";
 import { stateGeo, stateCode, mapboxStaticUrl } from "@/data/stateGeo";
 import { FallbackBanner } from "@/components/FallbackBanner";
+import { RepBio } from "@/components/repiq/RepBio";
+import { getMemberCommittees } from "@/services/legislatorProfileService";
 
 const partyLabel = { D: "Democrat", R: "Republican", I: "Independent" } as const;
 
@@ -66,6 +68,7 @@ export default function PoliticianDetail() {
   const [finance, setFinance] = useState<CandidateFinance | null>(null);
   const [financeFallback, setFinanceFallback] = useState(false);
   const [votes, setVotes] = useState<VoteRecord[] | null>(null);
+  const [rosterCommittees, setRosterCommittees] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,6 +85,18 @@ export default function PoliticianDetail() {
       })
       .catch((e) => !cancelled && setError(String(e)))
       .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [bioguideId]);
+
+  // Committee assignments (Congress.gov no longer serves these)
+  useEffect(() => {
+    let cancelled = false;
+    setRosterCommittees([]);
+    getMemberCommittees(bioguideId).then((list) => {
+      if (!cancelled) setRosterCommittees(list.filter((c) => !c.subcommittee).map((c) => c.name));
+    });
     return () => {
       cancelled = true;
     };
@@ -195,6 +210,7 @@ export default function PoliticianDetail() {
   const committees: string[] =
     // @ts-expect-error - field varies in API
     (member.committees?.item ?? []).map((c: any) => c?.name ?? c?.committee?.name).filter(Boolean);
+  if (committees.length === 0) committees.push(...rosterCommittees);
 
   const geo = stateGeo(member.state);
   const zoom = chamber === "Senate" ? 7 : 10;
@@ -275,7 +291,7 @@ export default function PoliticianDetail() {
           <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             About
           </h2>
-          <p className="text-sm leading-relaxed text-foreground/90">{bio}</p>
+          <RepBio bioguideId={bioguideId} fallback={bio} />
         </section>
 
         {/* About this district (Census ACS5 2023) */}

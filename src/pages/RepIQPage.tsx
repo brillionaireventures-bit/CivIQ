@@ -8,6 +8,7 @@ import { normalizeParty, partyHex, partyLabel } from "@/data/civiq";
 import { BipartisanArcGauge } from "@/components/repiq/BipartisanArcGauge";
 import { SponsoredBillsList } from "@/components/repiq/SponsoredBillsList";
 import { RepVotesList } from "@/components/repiq/RepVotesList";
+import { RepBio } from "@/components/repiq/RepBio";
 import { InAppBrowserSheet } from "@/components/repiq/InAppBrowserSheet";
 
 type Tab = "overview" | "votes" | "contact";
@@ -188,6 +189,10 @@ const RepIQPage = () => {
         {tab === "overview" && (
           <>
             <BipartisanArcGauge value={member.bipartisanScore} loading={false} />
+
+            <Section title="About">
+              <RepBio bioguideId={member.bioguideId} />
+            </Section>
 
             <Section title="District">
               {stats ? (

@@ -20,6 +20,7 @@ import { BipartisanArcGauge } from "@/components/repiq/BipartisanArcGauge";
 import { SponsoredBillsList } from "@/components/repiq/SponsoredBillsList";
 import { InAppBrowserSheet } from "@/components/repiq/InAppBrowserSheet";
 import { RepVotesList } from "@/components/repiq/RepVotesList";
+import { RepBio } from "@/components/repiq/RepBio";
 
 export interface RepIQRep {
   name: string;
@@ -270,6 +271,12 @@ export const RepIQModal = ({ open, onClose, rep }: Props) => {
                 </div>
               )}
               <BipartisanArcGauge value={bipartisan} loading={memberLoading} />
+
+              {bioguideId && (
+                <Section title="About">
+                  <RepBio bioguideId={bioguideId} />
+                </Section>
+              )}
 
               {/* District stats */}
               <Section title="District">
