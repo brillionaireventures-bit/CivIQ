@@ -3,6 +3,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { smartFetch } from "@/lib/smartFetch";
 import { TTL } from "@/lib/ttl";
+import { getMemberBio } from "@/services/legislatorProfileService";
 import type { CountryProfile, NewsItem, Leader } from "../types";
 
 // ─── World Leaders (AI-compiled) ──────────────────────────────────────────────
@@ -134,14 +135,32 @@ export async function enrichLeaderBio(leader: Leader): Promise<Leader> {
     const enriched = await smartFetch<{ bio: string; issues: string[] }>(
       key,
       async () => {
+        // Members of Congress: a factual Wikipedia summary, no AI needed.
+        const bioguide = leader.id.startsWith("cong-") ? leader.id.slice(5) : null;
+        if (bioguide) {
+          const wiki = await getMemberBio(bioguide);
+          if (wiki) return { bio: wiki.text, issues: leader.issues ?? [] };
+        }
         const { data, error } = await supabase.functions.invoke("country-briefing", {
           body: { mode: "bio", leader },
         });
         if (error) throw error;
-        return { bio: (data?.bio as string) ?? "", issues: (data?.issues as string[]) ?? [] };
+        const bio = ((data?.bio as string) ?? "").trim();
+        // Throw instead of returning "" so a failed AI call (no credit, model busy)
+        // isn't cached as a blank bio for a week.
+        if (!bio) throw new Error((data?.error as string) ?? "empty bio");
+        return { bio, issues: (data?.issues as string[]) ?? [] };
       },
       TTL.LEGISLATOR_BIO,
     );
+    if (!enriched.bio) {
+      // Older builds cached failed lookups as "" for a week; drop those so we retry.
+      try {
+        localStorage.removeItem(`civiq:${key}`);
+      } catch {
+        /* storage unavailable */
+      }
+    }
     return { ...leader, bio: enriched.bio || leader.bio, issues: enriched.issues?.length ? enriched.issues : leader.issues };
   } catch {
     return leader;

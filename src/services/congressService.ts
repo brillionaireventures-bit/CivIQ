@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { smartFetch } from "@/lib/smartFetch";
 import { TTL } from "@/lib/ttl";
+import { getMemberCommittees } from "@/services/legislatorProfileService";
 
 const FN = "congress-api";
 
@@ -108,7 +109,11 @@ export async function getMember(bioguideId: string): Promise<MemberDetail | null
     const stateRaw = term.stateCode ?? term.stateName ?? m.state ?? "";
     const chamberRaw = term.chamber ?? m.chamber ?? "";
     const phone = m.addressInformation?.phoneNumber ?? null;
-    const committees = await fetchCommittees(m);
+    let committees = await fetchCommittees(m);
+    if (committees.length === 0) {
+      // Congress.gov dropped committee assignments from its API; use the public roster.
+      committees = (await getMemberCommittees(bioguideId)).map(({ name, role }) => ({ name, role }));
+    }
     return {
       bioguideId,
       name: m.directOrderName ?? m.invertedOrderName ?? m.name ?? "Member",
@@ -140,9 +145,11 @@ export interface SponsoredBill {
 
 export async function getSponsoredBills(bioguideId: string): Promise<SponsoredBill[]> {
   try {
-    const raw = await call({ endpoint: "sponsored-legislation", memberId: bioguideId, limit: "10" });
+    // Congress.gov mixes amendments (no type, number or title) into this list,
+    // and senators file many of them, so ask for more and keep only bills.
+    const raw = await call({ endpoint: "sponsored-legislation", memberId: bioguideId, limit: "75" });
     const items = raw?.sponsoredLegislation ?? raw?.bills ?? [];
-    return items.map((b: any) => ({
+    return items.filter((b) => b?.type && b?.number).slice(0, 10).map((b: any) => ({
       id: `${b.congress}-${b.type}-${b.number}`,
       title: (b.title ?? "").trim(),
       congress: b.congress,
