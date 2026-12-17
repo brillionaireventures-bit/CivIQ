@@ -15,6 +15,10 @@ export interface WorldLeader {
   keyIssues: string[];
   termEnd: string;
   verified: boolean;
+  /** Who Google Search says holds this role now, when it disagrees with `name`. */
+  currentHolder?: string;
+  /** True when Google Search confirmed or disputed this entry. */
+  checkedWithSearch?: boolean;
 }
 
 export interface WorldLeadersResponse {

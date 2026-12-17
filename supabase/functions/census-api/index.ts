@@ -1,10 +1,11 @@
+import { getSecret } from "../_shared/env.ts";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
 // ACS5 2023 demographics for state or congressional district
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const key = Deno.env.get("CENSUS_KEY");
+    const key = getSecret("CENSUS_KEY");
     if (!key) {
       return new Response(JSON.stringify({ error: "CENSUS_KEY not configured" }), {
         status: 500,

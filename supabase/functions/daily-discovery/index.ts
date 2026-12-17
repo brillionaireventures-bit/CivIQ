@@ -1,3 +1,4 @@
+import { getSecret } from "../_shared/env.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -109,7 +110,7 @@ function parseBillNumber(s: string | null | undefined): { type: string; number: 
 }
 
 async function buildLeader(trendingBill: { congress?: number | null; bill_number?: string | null; result?: string | null } | null) {
-  const key = Deno.env.get("API_DATA_GOV_KEY");
+  const key = getSecret("API_DATA_GOV_KEY");
   const parsed = parseBillNumber(trendingBill?.bill_number);
   if (key && trendingBill?.congress && parsed) {
     try {
@@ -176,7 +177,7 @@ async function buildLeader(trendingBill: { congress?: number | null; bill_number
 }
 
 async function fetchHeadlines() {
-  const key = Deno.env.get("NEWSAPI_KEY");
+  const key = getSecret("NEWSAPI_KEY");
   if (!key) return [];
   try {
     const url =

@@ -1,9 +1,10 @@
+import { getSecret } from "../_shared/env.ts";
 import { corsHeaders, json } from "../_shared/cors.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const googleKey = Deno.env.get("GOOGLE_CIVIC_KEY");
+    const googleKey = getSecret("GOOGLE_CIVIC_KEY");
     if (!googleKey) {
       return json({ error: "GOOGLE_CIVIC_KEY not configured" }, 500);
     }

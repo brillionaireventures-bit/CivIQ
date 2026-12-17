@@ -1,9 +1,10 @@
+import { getSecret } from "../_shared/env.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const key = Deno.env.get("NEWSAPI_KEY");
+    const key = getSecret("NEWSAPI_KEY");
     if (!key) {
       return new Response(JSON.stringify({ error: "NEWSAPI_KEY not configured" }), {
         status: 500,

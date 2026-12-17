@@ -1,3 +1,4 @@
+import { getSecret } from "../_shared/env.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -32,7 +33,7 @@ Deno.serve(async (req) => {
       return json({ items: cached.payload, cached: true });
     }
 
-    const key = Deno.env.get("NEWSAPI_KEY");
+    const key = getSecret("NEWSAPI_KEY");
     let items: TickerItem[] = [];
 
     if (key) {

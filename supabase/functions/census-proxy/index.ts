@@ -1,3 +1,4 @@
+import { getSecret } from "../_shared/env.ts";
 import { z } from "https://deno.land/x/zod@v3.23.8/mod.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders, json } from "../_shared/cors.ts";
@@ -7,7 +8,7 @@ const Body = z.object({ zip: z.string().min(3).max(10) });
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const key = Deno.env.get("CENSUS_KEY");
+    const key = getSecret("CENSUS_KEY");
     if (!key) return json({ error: "CENSUS_KEY not configured" }, 500);
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);

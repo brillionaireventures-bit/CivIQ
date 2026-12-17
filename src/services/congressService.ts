@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { smartFetch } from "@/lib/smartFetch";
+import { TTL } from "@/lib/ttl";
 
 const FN = "congress-api";
 
@@ -170,6 +172,35 @@ export async function getBillTitle(
     if (typeof s !== "string") return null;
     const stripped = s.replace(/<[^>]+>/g, "").trim();
     return stripped.length ? stripped.slice(0, 140) : null;
+  } catch {
+    return null;
+  }
+}
+
+// ─── Plain-language bill summary (Gemini first, Claude backup) ───────────────
+export interface PlainBillSummary {
+  summary: string;
+  topics: string[];
+}
+
+export async function getPlainBillSummary(bill: {
+  congress: number;
+  type: string;
+  number: string;
+  title?: string;
+}): Promise<PlainBillSummary | null> {
+  const key = `bill-summary:${bill.congress}-${bill.type.toUpperCase()}-${bill.number}`;
+  try {
+    return await smartFetch<PlainBillSummary | null>(
+      key,
+      async () => {
+        const { data, error } = await supabase.functions.invoke("bill-summary", { body: bill });
+        if (error) throw error;
+        if (!data?.summary) throw new Error(data?.error ?? "no summary");
+        return { summary: String(data.summary), topics: (data.topics as string[]) ?? [] };
+      },
+      TTL.BILL_DETAILS * 30,
+    );
   } catch {
     return null;
   }

@@ -1,3 +1,4 @@
+import { isCronRequest } from '../_shared/cron.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 
@@ -54,10 +55,8 @@ function parseFeed(xml: string, source: string, category: string) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
-  // Restrict to scheduled callers via shared secret
-  const cronSecret = Deno.env.get('CRON_SECRET')
-  const authHeader = req.headers.get('Authorization') ?? ''
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  // Restrict to scheduled callers (CRON_SECRET or the database's Vault token)
+  if (!(await isCronRequest(req))) {
     return new Response(JSON.stringify({ error: 'unauthorized' }), {
       status: 401,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

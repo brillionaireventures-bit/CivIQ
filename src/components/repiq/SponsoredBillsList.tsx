@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { getSponsoredBills, getBillTitle, type SponsoredBill } from "@/services/congressService";
+import {
+  getSponsoredBills,
+  getBillTitle,
+  getPlainBillSummary,
+  type PlainBillSummary,
+  type SponsoredBill,
+} from "@/services/congressService";
 import { FileText } from "lucide-react";
 
 interface Props {
@@ -83,9 +89,61 @@ export const SponsoredBillsList = ({ bioguideId }: Props) => {
                 {b.introduced ? ` · introduced ${b.introduced}` : ""}
               </p>
             )}
+            {b.congress && b.type && b.number && <PlainEnglish bill={b} />}
           </div>
         </li>
       ))}
     </ul>
+  );
+};
+
+const PlainEnglish = ({ bill }: { bill: SponsoredBill }) => {
+  const [state, setState] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [result, setResult] = useState<PlainBillSummary | null>(null);
+
+  const load = async () => {
+    if (!bill.congress || !bill.type || !bill.number) return;
+    setState("loading");
+    const r = await getPlainBillSummary({
+      congress: bill.congress,
+      type: bill.type,
+      number: String(bill.number),
+      title: bill.title,
+    });
+    setResult(r);
+    setState(r ? "done" : "error");
+  };
+
+  if (state === "idle") {
+    return (
+      <button
+        type="button"
+        onClick={load}
+        className="mt-1 text-[11px] font-medium text-accent underline-offset-2 hover:underline"
+      >
+        Explain in plain English
+      </button>
+    );
+  }
+  if (state === "loading") {
+    return <p className="mt-1 text-[11px] text-muted-foreground">Writing a plain-English summary…</p>;
+  }
+  if (state === "error" || !result) {
+    return <p className="mt-1 text-[11px] text-muted-foreground">A plain-English summary isn't available right now.</p>;
+  }
+  return (
+    <div className="mt-1 space-y-1">
+      <p className="text-[11px] leading-snug text-foreground/90">{result.summary}</p>
+      {result.topics.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {result.topics.map((t) => (
+            <span key={t} className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-muted-foreground">
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
+      <p className="text-[9px] italic text-muted-foreground">AI summary. Check the full bill before citing.</p>
+    </div>
   );
 };

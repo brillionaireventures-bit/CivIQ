@@ -1,7 +1,8 @@
+import { getSecret } from "../_shared/env.ts";
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 
-const API_KEY = Deno.env.get('API_DATA_GOV_KEY')!
+const API_KEY = getSecret("API_DATA_GOV_KEY")!
 const BASE = 'https://api.congress.gov/v3'
 
 async function getJson(url: string) {

@@ -1,3 +1,4 @@
+import { getSecret } from "../_shared/env.ts";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
 const BASE_URL = "https://api.congress.gov/v3";
@@ -22,7 +23,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const apiKey = Deno.env.get("API_DATA_GOV_KEY");
+    const apiKey = getSecret("API_DATA_GOV_KEY");
     if (!apiKey) {
       return new Response(
         JSON.stringify({ error: "API_DATA_GOV_KEY not configured" }),

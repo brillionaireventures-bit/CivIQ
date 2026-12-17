@@ -1,3 +1,4 @@
+import { getSecret } from "../_shared/env.ts";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
 const ALLOWED_OPS = new Set([
@@ -12,7 +13,7 @@ const ALLOWED_OPS = new Set([
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const key = Deno.env.get("LEGISCAN_KEY");
+    const key = getSecret("LEGISCAN_KEY");
     if (!key) {
       return new Response(JSON.stringify({ error: "LEGISCAN_KEY not configured" }), {
         status: 500,
