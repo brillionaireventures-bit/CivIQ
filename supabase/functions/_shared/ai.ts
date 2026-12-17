@@ -2,6 +2,8 @@
 // text; Gemini (Google, free tier) is the backup and does routine background
 // work. Each provider is skipped when its key is not set.
 
+import { getSecret } from "./env.ts";
+
 const CLAUDE_MODEL = Deno.env.get("CLAUDE_MODEL") || "claude-haiku-5-5";
 const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest";
 
@@ -23,7 +25,7 @@ export interface AIResult {
 }
 
 export async function callClaude(req: AIRequest): Promise<AIResult> {
-  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  const key = getSecret("ANTHROPIC_API_KEY");
   if (!key) return { ok: false, text: "", status: 500, error: "ANTHROPIC_API_KEY not configured" };
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -64,7 +66,7 @@ export interface GeminiRequest extends AIRequest {
 }
 
 export async function callGemini(req: GeminiRequest): Promise<AIResult> {
-  const key = Deno.env.get("GEMINI_API_KEY");
+  const key = getSecret("GEMINI_API_KEY");
   if (!key) return { ok: false, text: "", status: 500, error: "GEMINI_API_KEY not configured" };
   const generationConfig: Record<string, unknown> = { maxOutputTokens: req.maxTokens ?? 1024 };
   if (req.json && !req.search) generationConfig.responseMimeType = "application/json";
