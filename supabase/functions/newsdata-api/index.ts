@@ -1,3 +1,4 @@
+import { getSecret } from "../_shared/env.ts";
 import { z } from "https://deno.land/x/zod@v3.23.8/mod.ts";
 import { corsHeaders, json } from "../_shared/cors.ts";
 
@@ -9,7 +10,7 @@ const Body = z.object({
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const key = Deno.env.get("NEWSDATA_KEY");
+    const key = getSecret("NEWSDATA_KEY");
     if (!key) return json({ error: "NEWSDATA_KEY not configured" }, 500);
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);

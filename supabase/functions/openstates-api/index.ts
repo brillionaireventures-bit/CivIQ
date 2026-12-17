@@ -1,3 +1,4 @@
+import { getSecret } from "../_shared/env.ts";
 import { z } from "https://deno.land/x/zod@v3.23.8/mod.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders, json } from "../_shared/cors.ts";
@@ -27,7 +28,7 @@ interface Leader {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const osKey = Deno.env.get("OPENSTATES_KEY");
+    const osKey = getSecret("OPENSTATES_KEY");
     if (!osKey) return json({ error: "OPENSTATES_KEY not configured" }, 500);
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);

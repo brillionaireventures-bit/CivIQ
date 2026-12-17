@@ -1,9 +1,10 @@
+import { getSecret } from "../_shared/env.ts";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const token = Deno.env.get("MAPBOX_TOKEN");
+    const token = getSecret("MAPBOX_TOKEN");
     if (!token) {
       return new Response(JSON.stringify({ error: "MAPBOX_TOKEN not configured" }), {
         status: 500,

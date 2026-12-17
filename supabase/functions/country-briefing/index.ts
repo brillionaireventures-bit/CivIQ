@@ -1,10 +1,14 @@
 import { z } from "https://deno.land/x/zod@v3.23.8/mod.ts";
 import { corsHeaders, json } from "../_shared/cors.ts";
+import { generateWithFallback, parseJsonLoose } from "../_shared/ai.ts";
+import { TTL, writeCache } from "../_shared/cache.ts";
+import { BRIEFING_SYSTEM, briefingPrompt } from "../_shared/prompts.ts";
 
 const Body = z.object({
   mode: z.enum(["briefing", "bio"]),
   country: z
     .object({
+      code: z.string().optional(),
       name: z.string(),
       governmentType: z.string().optional(),
       leaders: z.array(z.object({ name: z.string(), title: z.string() })).optional(),
@@ -12,6 +16,7 @@ const Body = z.object({
     .optional(),
   leader: z
     .object({
+      id: z.string().optional(),
       name: z.string(),
       title: z.string(),
       jurisdiction: z.string().optional(),
@@ -19,59 +24,40 @@ const Body = z.object({
     .optional(),
 });
 
-const SYSTEM =
-  "You are a nonpartisan civic analyst writing for a civic-education app used by young US adults. Be factual, balanced, neutral in tone, and under 120 words. Avoid partisan framing.";
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const key = Deno.env.get("ANTHROPIC_API_KEY");
-    if (!key) return json({ error: "ANTHROPIC_API_KEY not configured" }, 500);
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
     const { mode, country, leader } = parsed.data;
 
     let userPrompt = "";
     if (mode === "briefing" && country) {
-      userPrompt = `Write a current situation briefing for ${country.name}. Cover (1) political landscape, (2) key challenges, (3) international role. Government type: ${country.governmentType ?? "n/a"}. Known leaders: ${(country.leaders ?? []).map((l) => `${l.name}, ${l.title}`).join("; ")}. Be nonpartisan and factual.`;
+      userPrompt = briefingPrompt(country);
     } else if (mode === "bio" && leader) {
       userPrompt = `For ${leader.name}, ${leader.title} of ${leader.jurisdiction ?? "their jurisdiction"}, return ONLY valid JSON, no markdown: {"bio":"one factual nonpartisan sentence","issues":["topic1","topic2","topic3"]}`;
     } else {
       return json({ error: "missing payload for mode" }, 400);
     }
 
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: "claude-3-5-haiku-latest",
-        max_tokens: 512,
-        system: SYSTEM,
-        messages: [{ role: "user", content: userPrompt }],
-      }),
-    });
+    const ai = await generateWithFallback({ system: BRIEFING_SYSTEM, prompt: userPrompt, maxTokens: 512 });
+    if (!ai.ok) {
+      if (ai.status === 429) return json({ error: "Rate limited", text: "" }, 429);
+      return json({ error: ai.error ?? "AI unavailable", text: "" }, 200);
+    }
+    const text = ai.text;
 
-    if (r.status === 429) return json({ error: "Rate limited", text: "" }, 429);
-    if (!r.ok) return json({ error: `AI ${r.status}`, text: "" }, 200);
-
-    const data = await r.json();
-    const text = data.content?.[0]?.text ?? "";
-
-    if (mode === "bio") {
-      try {
-        const clean = text.replace(/```json|```/g, "").trim();
-        const parsedJson = JSON.parse(clean);
-        return json({ bio: parsedJson.bio ?? "", issues: parsedJson.issues ?? [], text });
-      } catch {
-        return json({ bio: text, issues: [], text });
-      }
+    if (mode === "bio" && leader) {
+      const p = parseJsonLoose<{ bio?: string; issues?: string[] }>(text);
+      const out = p && !Array.isArray(p)
+        ? { bio: p.bio ?? "", issues: p.issues ?? [] }
+        : { bio: text, issues: [] as string[] };
+      if (leader.id && p) await writeCache(`bio:leader:${leader.id}`, out, TTL.LEGISLATOR_BIO);
+      return json({ ...out, text, provider: ai.provider });
     }
 
-    return json({ text });
+    if (country?.code && text) await writeCache(`briefing:country:${country.code}`, text, TTL.COUNTRY_PROFILE);
+    return json({ text, provider: ai.provider });
   } catch (e) {
     console.error("country-briefing", e);
     return json({ error: (e as Error).message, text: "" }, 200);

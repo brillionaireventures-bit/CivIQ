@@ -1,0 +1,137 @@
+// Shared AI helpers. Claude (Anthropic) is the main model for user-facing
+// text; Gemini (Google, free tier) is the backup and does routine background
+// work. Each provider is skipped when its key is not set.
+
+const CLAUDE_MODEL = Deno.env.get("CLAUDE_MODEL") || "claude-haiku-5-5";
+const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") || "gemini-flash-latest";
+
+export type Provider = "claude" | "gemini";
+
+export interface AIRequest {
+  system: string;
+  prompt: string;
+  maxTokens?: number;
+}
+
+export interface AIResult {
+  ok: boolean;
+  text: string;
+  provider?: Provider;
+  /** HTTP status of the last failure, e.g. 429 when every provider was rate limited. */
+  status?: number;
+  error?: string;
+}
+
+export async function callClaude(req: AIRequest): Promise<AIResult> {
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!key) return { ok: false, text: "", status: 500, error: "ANTHROPIC_API_KEY not configured" };
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: CLAUDE_MODEL,
+        max_tokens: req.maxTokens ?? 1024,
+        system: req.system,
+        messages: [{ role: "user", content: req.prompt }],
+      }),
+    });
+    if (!r.ok) {
+      const body = await r.text();
+      console.error("claude error", r.status, body.slice(0, 300));
+      return { ok: false, text: "", status: r.status, error: `Claude ${r.status}` };
+    }
+    const data = await r.json();
+    const text = (data.content ?? [])
+      .filter((b: { type?: string }) => b.type === "text")
+      .map((b: { text?: string }) => b.text ?? "")
+      .join("");
+    return { ok: true, text, provider: "claude" };
+  } catch (e) {
+    return { ok: false, text: "", status: 500, error: (e as Error).message };
+  }
+}
+
+export interface GeminiRequest extends AIRequest {
+  /** Let Gemini look things up on Google Search before answering. */
+  search?: boolean;
+  /** Ask for a JSON-only reply (not combined with search). */
+  json?: boolean;
+}
+
+export async function callGemini(req: GeminiRequest): Promise<AIResult> {
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) return { ok: false, text: "", status: 500, error: "GEMINI_API_KEY not configured" };
+  const generationConfig: Record<string, unknown> = { maxOutputTokens: req.maxTokens ?? 1024 };
+  if (req.json && !req.search) generationConfig.responseMimeType = "application/json";
+  const body: Record<string, unknown> = {
+    systemInstruction: { parts: [{ text: req.system }] },
+    contents: [{ role: "user", parts: [{ text: req.prompt }] }],
+    generationConfig,
+  };
+  if (req.search) body.tools = [{ google_search: {} }];
+  try {
+    const r = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(body),
+      },
+    );
+    if (!r.ok) {
+      const errBody = await r.text();
+      console.error("gemini error", r.status, errBody.slice(0, 300));
+      return { ok: false, text: "", status: r.status, error: `Gemini ${r.status}` };
+    }
+    const data = await r.json();
+    const text = (data.candidates?.[0]?.content?.parts ?? [])
+      .map((p: { text?: string }) => p.text ?? "")
+      .join("");
+    if (!text) return { ok: false, text: "", status: 502, error: "Gemini returned no text" };
+    return { ok: true, text, provider: "gemini" };
+  } catch (e) {
+    return { ok: false, text: "", status: 500, error: (e as Error).message };
+  }
+}
+
+/** Claude first; if it fails for any reason, Gemini answers instead. */
+export async function generateWithFallback(req: AIRequest): Promise<AIResult> {
+  const first = await callClaude(req);
+  if (first.ok) return first;
+  const second = await callGemini(req);
+  if (second.ok) return second;
+  // Report rate limiting if either provider was rate limited, so callers can say so.
+  const status = first.status === 429 || second.status === 429 ? 429 : second.status ?? first.status;
+  return { ok: false, text: "", status, error: `${first.error}; ${second.error}` };
+}
+
+/** Gemini first (free) for routine work; Claude only if Gemini fails. */
+export async function generateCheapFirst(req: GeminiRequest): Promise<AIResult> {
+  const first = await callGemini(req);
+  if (first.ok) return first;
+  const second = await callClaude(req);
+  if (second.ok) return second;
+  const status = first.status === 429 || second.status === 429 ? 429 : second.status ?? first.status;
+  return { ok: false, text: "", status, error: `${first.error}; ${second.error}` };
+}
+
+/** Pull the first JSON object or array out of a model reply. */
+export function parseJsonLoose<T = unknown>(text: string): T | null {
+  const clean = text.replace(/```json|```/g, "").trim();
+  try {
+    return JSON.parse(clean) as T;
+  } catch {
+    const m = clean.match(/[\[{][\s\S]*[\]}]/);
+    if (!m) return null;
+    try {
+      return JSON.parse(m[0]) as T;
+    } catch {
+      return null;
+    }
+  }
+}

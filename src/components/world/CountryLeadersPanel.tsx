@@ -126,6 +126,16 @@ const LeaderCard: React.FC<{ leader: WorldLeader; onClick?: () => void }> = ({ l
       </span>
     </div>
 
+    {leader.currentHolder && (
+      <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 10, color: "#FBBF24" }}>
+        Google Search shows {leader.currentHolder} in this role now.
+      </div>
+    )}
+    {leader.verified && leader.checkedWithSearch && (
+      <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 10, color: MUTED, fontStyle: "italic" }}>
+        Checked with Google Search.
+      </div>
+    )}
     {!leader.verified && (
       <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 10, color: MUTED, fontStyle: "italic" }}>
         AI-compiled — verify before citing.

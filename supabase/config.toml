@@ -44,3 +44,9 @@ verify_jwt = false
 
 [functions.mapbox-static]
 verify_jwt = false
+
+[functions.ai-pregenerate]
+verify_jwt = false
+
+[functions.ai-summarize-news]
+verify_jwt = false

@@ -1,10 +1,11 @@
+import { getSecret } from "../_shared/env.ts";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
 
 // OpenFEC proxy: candidate totals + candidate search by name/state
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const key = Deno.env.get("OPENFEC_KEY");
+    const key = getSecret("OPENFEC_KEY");
     if (!key) {
       return new Response(JSON.stringify({ error: "OPENFEC_KEY not configured" }), {
         status: 500,
