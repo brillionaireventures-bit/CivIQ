@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { smartFetch } from "@/lib/smartFetch";
 import { TTL } from "@/lib/ttl";
 import { getMemberBio } from "@/services/legislatorProfileService";
+import { getNewsByCountry } from "@/services/newsService";
 import type { CountryProfile, NewsItem, Leader } from "../types";
 
 // ─── World Leaders (AI-compiled) ──────────────────────────────────────────────
@@ -72,39 +73,28 @@ export async function prefetchWorldLeaders(country: string): Promise<void> {
 
 // ─── News ─────────────────────────────────────────────────────────────────────
 export async function fetchCountryNews(country: CountryProfile): Promise<NewsItem[]> {
-  const key = `news:country:${country.code}`;
   try {
     return await smartFetch<NewsItem[]>(
-      key,
+      `news:rss:country:${country.code}`,
       async () => {
-        const { data, error } = await supabase.functions.invoke("newsdata-api", {
-          body: { country: country.code, topics: country.newsTopics },
-        });
-        if (error) throw error;
-        const items = (data?.articles ?? []) as NewsItem[];
-        return items.length ? items : getMockNews(country.code);
+        const stories = await getNewsByCountry(country.code);
+        return stories.map((s) => ({
+          id: s.url,
+          title: s.title,
+          summary: s.description ?? "",
+          source: s.source.name,
+          url: s.url,
+          publishedAt: s.publishedAt,
+          tags: [],
+          countryCode: country.code,
+          sentiment: "neutral" as const,
+        }));
       },
       TTL.NEWS_BY_COUNTRY,
     );
   } catch {
-    return getMockNews(country.code);
+    return [];
   }
-}
-
-function getMockNews(countryCode: string): NewsItem[] {
-  return [
-    {
-      id: `${countryCode}-n1`,
-      title: `Latest developments in ${countryCode}`,
-      summary: "Regional news and political updates are being monitored in real time.",
-      source: "Global Monitor",
-      url: "#",
-      publishedAt: new Date().toISOString(),
-      tags: ["International"],
-      countryCode,
-      sentiment: "neutral",
-    },
-  ];
 }
 
 // ─── AI Country Briefing ──────────────────────────────────────────────────────

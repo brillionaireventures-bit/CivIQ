@@ -23,7 +23,7 @@ TTLs live in `src/lib/ttl.ts`. Raise them for stable data.
 Located in `supabase/functions/`. Each has its own `index.ts` and shares CORS via `_shared/cors.ts`. Deploy with `supabase functions deploy`.
 
 ## FAQ
-- **News not loading?** Verify `NEWSDATA_KEY` in your Supabase function secrets.
+- **News not loading?** News comes from the RSS feeds listed in `supabase/functions/_shared/rss.ts`; no API key is needed. The `fetch-news` cron job runs `fetch-news-background` every 5 minutes. Look at `last_error` and `last_success_at` in the `news_feed_status` table to see which feed is failing.
 - **Officials missing?** Check `OPENSTATES_KEY` and that the zip is a valid US zip.
 - **Slow?** Raise TTLs in `src/lib/ttl.ts` for stable data.
 - **429 errors?** Reduce request frequency or upgrade the upstream API tier.

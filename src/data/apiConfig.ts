@@ -570,32 +570,6 @@ export async function fetchCandidateFinance(
 }
 
 // ─────────────────────────────────────────────────────────────
-// NewsAPI top political headlines
-// ─────────────────────────────────────────────────────────────
-export interface NewsArticle {
-  title: string;
-  description?: string;
-  url: string;
-  source?: { name?: string };
-  publishedAt?: string;
-  urlToImage?: string;
-}
-
-export async function fetchPoliticalNews(): Promise<NewsArticle[]> {
-  try {
-    const { data, error } = await supabase.functions.invoke(
-      `news-api?country=us&category=politics&pageSize=20`,
-      { method: "GET" },
-    );
-    if (error) throw error;
-    return (data as { articles?: NewsArticle[] }).articles ?? [];
-  } catch (err) {
-    console.error("fetchPoliticalNews error:", err);
-    return [];
-  }
-}
-
-// ─────────────────────────────────────────────────────────────
 // Recent votes for a member — Congress.gov primary, LegisCan fallback
 // ─────────────────────────────────────────────────────────────
 export interface VoteRecord {

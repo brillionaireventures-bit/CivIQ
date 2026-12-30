@@ -1,7 +1,6 @@
 # Deployment Checklist
 
 ## Secrets (Supabase → Edge Functions → Secrets)
-- [ ] `NEWSDATA_KEY`
 - [ ] `OPENSTATES_KEY`
 - [ ] `GOOGLE_CIVIC_KEY` (for ballot-measures)
 - [ ] `CONGRESS_API_KEY`

@@ -26,7 +26,7 @@ const TERMS = [
   {
     id: 4,
     title: "Data Sources and Attribution",
-    content: `CivIQ aggregates publicly available civic data from the following sources:\n\n• Congress.gov — Official U.S. legislative data provided by the Library of Congress\n• LegiScan — Legislative tracking data licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)\n• OpenFEC / Federal Election Commission — Campaign finance data in the public domain\n• U.S. Census Bureau — American Community Survey demographic data in the public domain\n• Geocodio — Address to representative lookup service\n• Mapbox — Mapping services\n• NewsAPI — News aggregation service\n• Reuters, NPR, PBS NewsHour, The Hill — News content via public RSS feeds\n\nCivIQ does not claim ownership of any government or third party data. LegiScan data is used in accordance with CC BY 4.0 license terms.`,
+    content: `CivIQ aggregates publicly available civic data from the following sources:\n\n• Congress.gov — Official U.S. legislative data provided by the Library of Congress\n• LegiScan — Legislative tracking data licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)\n• OpenFEC / Federal Election Commission — Campaign finance data in the public domain\n• U.S. Census Bureau — American Community Survey demographic data in the public domain\n• Geocodio — Address to representative lookup service\n• Mapbox — Mapping services\n• NPR, PBS NewsHour, The Hill, CBS News, Fox News, ProPublica, Stateline, Ballotpedia News, Al Jazeera — Headlines and summaries via public RSS feeds\n\nCivIQ does not claim ownership of any government or third party data. LegiScan data is used in accordance with CC BY 4.0 license terms.`,
   },
   {
     id: 5,

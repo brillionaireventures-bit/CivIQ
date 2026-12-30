@@ -2,10 +2,10 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, ExternalLink } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
-import type { NewsApiArticle } from "@/services/newsService";
+import type { NewsStory } from "@/services/newsService";
 
 interface Props {
-  article: NewsApiArticle | null;
+  article: NewsStory | null;
   onClose: () => void;
 }
 

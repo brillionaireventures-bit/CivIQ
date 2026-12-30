@@ -5,8 +5,6 @@ const ALIASES: Record<string, string[]> = {
   API_DATA_GOV_KEY: ["Congress.gov"],
   OPENSTATES_KEY: ["Open States"],
   LEGISCAN_KEY: ["LegiScan"],
-  NEWSAPI_KEY: ["NewsAPI"],
-  NEWSDATA_KEY: ["NewsData", "newsdata.io"],
   GOOGLE_CIVIC_KEY: ["Google Civic Information"],
   OPENFEC_KEY: ["OpenFEC"],
   CENSUS_KEY: ["Census Bureau"],

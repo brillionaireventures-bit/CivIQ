@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { timeAgo, type NewsApiArticle } from "@/services/newsService";
+import { timeAgo, type NewsStory } from "@/services/newsService";
 
 interface Props {
-  article: NewsApiArticle;
-  onOpen: (a: NewsApiArticle) => void;
+  article: NewsStory;
+  onOpen: (a: NewsStory) => void;
 }
 
 export const LocalNewsCard = ({ article, onOpen }: Props) => {

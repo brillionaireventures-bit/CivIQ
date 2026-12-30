@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { LocalNewsArticleModal } from "@/demo/components/LocalNewsArticleModal";
-import { timeAgo, type NewsApiArticle } from "@/services/newsService";
+import { timeAgo, type NewsStory } from "@/services/newsService";
 
 interface Row {
   id: string;
@@ -22,7 +22,7 @@ interface Props {
 
 export const RelatedNewsForBill = ({ category, limit = 3 }: Props) => {
   const [rows, setRows] = useState<Row[]>([]);
-  const [open, setOpen] = useState<NewsApiArticle | null>(null);
+  const [open, setOpen] = useState<NewsStory | null>(null);
 
   useEffect(() => {
     let cancel = false;
