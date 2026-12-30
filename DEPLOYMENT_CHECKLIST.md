@@ -10,6 +10,12 @@
 - [ ] `OPENFEC_KEY`
 - [ ] `MAPBOX_TOKEN`
 
+## Website (Vercel)
+Vercel publishes `main` automatically, but has blocked commits whose author is
+the `camcannon` GitHub account ("Deployment was blocked"). Merge pull requests
+while signed in as `brillionaireventures-bit`. If a merge was blocked, push a
+new commit from an allowed author; a blocked build cannot be redeployed.
+
 ## Edge functions
 Deploy with the Supabase CLI: `supabase functions deploy`.
 
