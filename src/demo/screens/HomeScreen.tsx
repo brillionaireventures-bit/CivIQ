@@ -8,6 +8,7 @@ function deriveChamber(officeName: string): "House" | "Senate" | null {
   if (n.includes("house") || n.includes("representative")) return "House";
   return null;
 }
+import { useFeedScroll, useFeedView } from "@/lib/feedSpot";
 import { Logo } from "@/components/Logo";
 import { SwipeNavigator } from "@/components/SwipeNavigator";
 import { useDemo } from "../DemoContext";
@@ -95,11 +96,12 @@ const PAGE = 6;
 const TAB_ORDER: Tab[] = ["foryou", "votes", "news"];
 
 export const HomeScreen = () => {
-  const [tab, setTab] = useState<Tab>("foryou");
+  const [tab, setTab] = useFeedView<Tab>("home-tab", "foryou", TAB_ORDER);
   const [searchOpen, setSearchOpen] = useState(false);
   const [page, setPage] = useState(1);
   const { setProfileOpen, registerScrollContainer } = useDemo();
   const scrollRef = useRef<HTMLDivElement>(null);
+  useFeedScroll("home", scrollRef);
 
   useEffect(() => {
     registerScrollContainer("home", scrollRef);
@@ -155,7 +157,7 @@ export const HomeScreen = () => {
         </div>
       </header>
 
-      <div ref={scrollRef} className="flex-1 overflow-y-auto">
+      <div ref={scrollRef} data-feed-scroll="home" className="flex-1 overflow-y-auto">
         {/* BLOCK 2 — Find My Reps */}
         <div className="px-4 pt-4">
           <FindMyRepsBlock />

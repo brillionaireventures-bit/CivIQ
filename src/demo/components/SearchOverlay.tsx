@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Search, X, ChevronRight } from "lucide-react";
 import { useDemo } from "../DemoContext";
-import { bills, news, partyBgClass, partyName, representatives } from "@/data/civiq";
+import { NewsLink } from "@/components/news/NewsLink";
+import { getNewsByTopic, searchText } from "@/services/newsService";
+import { bills, partyBgClass, partyName, representatives } from "@/data/civiq";
 
 export const SearchOverlay = ({ onClose }: { onClose: () => void }) => {
   const { openRepIQ, setTab } = useDemo();
@@ -36,17 +39,20 @@ export const SearchOverlay = ({ onClose }: { onClose: () => void }) => {
         : [],
     [query],
   );
-  const newsHits = useMemo(
-    () =>
-      query
-        ? news.filter(
-            (n) =>
-              n.headline.toLowerCase().includes(query) ||
-              n.summary.toLowerCase().includes(query),
-          ).slice(0, 5)
-        : [],
-    [query],
-  );
+  // Wait for a pause in typing before asking the database.
+  const [newsQuery, setNewsQuery] = useState("");
+  useEffect(() => {
+    const t = window.setTimeout(() => setNewsQuery(searchText(query)), 300);
+    return () => window.clearTimeout(t);
+  }, [query]);
+  const newsSearch = useQuery({
+    queryKey: ["news", "search", newsQuery],
+    queryFn: () => getNewsByTopic(newsQuery, 5),
+    enabled: newsQuery.length >= 2,
+    staleTime: 5 * 60 * 1000,
+  });
+  const searchingNews = query.length >= 2 && (newsSearch.isFetching || newsQuery !== searchText(query));
+  const newsHits = query && newsQuery.length >= 2 ? newsSearch.data ?? [] : [];
 
   return (
     <div className="absolute inset-0 z-50 flex flex-col bg-background">
@@ -133,21 +139,21 @@ export const SearchOverlay = ({ onClose }: { onClose: () => void }) => {
         {newsHits.length > 0 && (
           <Section title="News">
             {newsHits.map((n) => (
-              <a
-                key={n.id}
-                href={n.url}
-                target="_blank"
-                rel="noopener noreferrer"
+              <NewsLink
+                key={n.key}
+                id={n.key}
+                url={n.url}
+                source={n.source.name}
                 className="block rounded-xl border border-border bg-card p-3"
               >
-                <p className="text-[11px] font-semibold text-muted-foreground">{n.source}</p>
-                <p className="text-sm font-semibold">{n.headline}</p>
-              </a>
+                <p className="text-[11px] font-semibold text-muted-foreground">{n.source.name}</p>
+                <p className="text-sm font-semibold">{n.title}</p>
+              </NewsLink>
             ))}
           </Section>
         )}
 
-        {query && reps.length + billHits.length + newsHits.length === 0 && (
+        {query && !searchingNews && reps.length + billHits.length + newsHits.length === 0 && (
           <p className="mt-8 text-center text-sm text-muted-foreground">No results.</p>
         )}
       </div>

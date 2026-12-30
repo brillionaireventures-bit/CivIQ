@@ -75,11 +75,11 @@ export async function prefetchWorldLeaders(country: string): Promise<void> {
 export async function fetchCountryNews(country: CountryProfile): Promise<NewsItem[]> {
   try {
     return await smartFetch<NewsItem[]>(
-      `news:rss:country:${country.code}`,
+      `news:rss:country:v2:${country.code}`,
       async () => {
         const stories = await getNewsByCountry(country.code);
         return stories.map((s) => ({
-          id: s.url,
+          id: s.key,
           title: s.title,
           summary: s.description ?? "",
           source: s.source.name,

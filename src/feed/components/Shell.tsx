@@ -1,4 +1,5 @@
-import { ReactNode } from "react";
+import { ReactNode, useRef } from "react";
+import { useFeedScroll } from "@/lib/feedSpot";
 import { Home, PlusSquare, BookOpen, User as UserIcon, Library } from "lucide-react";
 import { useFeed } from "../FeedContext";
 import { CivicIndexBadge, INK, MUTED, NAVY, NAVY_2, BLUE, GOLD } from "./Badges";
@@ -79,12 +80,14 @@ import { useFeedEmbedded } from "../FeedApp";
 
 export const FeedShell = ({ children, hideNav = false }: { children: ReactNode; hideNav?: boolean }) => {
   const embedded = useFeedEmbedded();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useFeedScroll("feed", scrollRef);
   return (
     <div
       className="flex h-full w-full flex-col overflow-hidden"
       style={{ background: NAVY, color: INK }}
     >
-      <div className="flex-1 overflow-y-auto">{children}</div>
+      <div ref={scrollRef} data-feed-scroll="feed" className="flex-1 overflow-y-auto">{children}</div>
       {!hideNav && !embedded && <FeedTabBar />}
     </div>
   );

@@ -12,6 +12,7 @@ export interface Feed {
 export interface Story {
   source: string;
   title: string;
+  author: string | null;
   summary: string | null;
   url: string;
   image_url: string | null;
@@ -119,6 +120,17 @@ function findImage(body: string): string | null {
   return candidates.find((u): u is string => !!u && /^https?:\/\//i.test(u) && !/\.(mp4|mp3|m3u8)(\?|$)/i.test(u)) ?? null;
 }
 
+/** The byline, if the feed gives a name. Plain RSS <author> often holds "email (Name)". */
+function findAuthor(body: string): string | null {
+  const names = [...body.matchAll(/<dc:creator(?:\s[^>]*)?>([\s\S]*?)<\/dc:creator>/gi)].map((m) => plainText(m[1]));
+  if (!names.length) {
+    const author = tag(body, "author") ?? "";
+    const text = plainText(tag(author, "name") ?? author);
+    names.push(text.match(/^\S+@\S+\s*\((.+)\)$/)?.[1] ?? text);
+  }
+  return names.filter((n) => n && !n.includes("@")).join(", ").slice(0, 200) || null;
+}
+
 export function parseFeed(xml: string, feed: Feed, now = Date.now()): Story[] {
   const stories = new Map<string, Story>();
   for (const m of xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)) {
@@ -137,6 +149,7 @@ export function parseFeed(xml: string, feed: Feed, now = Date.now()): Story[] {
     stories.set(url, {
       source: feed.source,
       title,
+      author: findAuthor(body),
       summary,
       url,
       image_url: findImage(body),

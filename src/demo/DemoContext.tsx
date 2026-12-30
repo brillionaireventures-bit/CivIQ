@@ -1,4 +1,5 @@
 import { createContext, ReactNode, RefObject, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useFeedView } from "@/lib/feedSpot";
 import type { RepIQRep } from "@/components/RepIQModal";
 
 export type DemoTab = "home" | "feed" | "discover" | "track" | "library";
@@ -58,10 +59,10 @@ export function readSavedIds(key: string, fallback: string[] = []): string[] {
 }
 
 export const DemoProvider = ({ children }: { children: ReactNode }) => {
-  const [tab, setTab] = useState<DemoTab>(() => {
+  const [tab, setTab] = useFeedView<DemoTab>("demo-tab", () => {
     const requested = new URLSearchParams(window.location.search).get("tab") as DemoTab | null;
     return requested && TAB_IDS.includes(requested) ? requested : "home";
-  });
+  }, TAB_IDS);
   const [selectedRepId, setSelectedRepId] = useState<string | null>(null);
   const [trackedRepIds, setTrackedRepIds] = useState<string[]>(() => readSavedIds("civiq:tracked-reps", ["r1"]));
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>(null);
@@ -131,7 +132,7 @@ export const DemoProvider = ({ children }: { children: ReactNode }) => {
       openRepIQ,
       closeRepIQ,
     }),
-    [tab, selectedRepId, trackedRepIds, selectedGuideId, completedGuides, profileOpen, composeOpen, registerScrollContainer, scrollActiveToTop, activeRep, openRepIQ, closeRepIQ]
+    [tab, setTab, selectedRepId, trackedRepIds, selectedGuideId, completedGuides, profileOpen, composeOpen, registerScrollContainer, scrollActiveToTop, activeRep, openRepIQ, closeRepIQ]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

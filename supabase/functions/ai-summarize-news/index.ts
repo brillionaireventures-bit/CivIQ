@@ -18,10 +18,20 @@ Deno.serve(async (req) => {
 
   const limit = Math.min(40, Math.max(1, Number(Deno.env.get("NEWS_SUMMARY_BATCH") ?? "20")));
   const sb = serviceClient();
-  const { data: rows, error } = await sb
+  // Some publishers don't allow their text to be rewritten. If the rules can't be
+  // read, summarize nothing.
+  const { data: barred, error: rulesError } = await sb
+    .from("licensed_sources")
+    .select("source")
+    .eq("allow_ai_summary", false);
+  if (rulesError) return json({ error: rulesError.message }, 500);
+
+  let pending = sb
     .from("news_articles")
     .select("id, title, summary, source, tags")
-    .is("ai_summarized_at", null)
+    .is("ai_summarized_at", null);
+  for (const { source } of barred ?? []) pending = pending.neq("source", source);
+  const { data: rows, error } = await pending
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) return json({ error: error.message }, 500);

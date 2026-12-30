@@ -21,6 +21,7 @@ describe("parseFeed", () => {
     expect(s).toEqual({
       source: "The Hill",
       title: "Trump says talks are \"good\" & Kyiv’s ready",
+      author: null,
       summary: "Hello & bye",
       url: "https://a.com/1?id=7",
       image_url: "https://a.com/i.jpg",
@@ -28,6 +29,14 @@ describe("parseFeed", () => {
       published_at: "2026-12-30T02:31:33.000Z",
       tags: ["politics", "the hill", "country:ua"],
     });
+  });
+
+  it("reads bylines, without email addresses", () => {
+    const by = (extra: string) => parseFeed(rss(item({ extra })), feed, NOW)[0].author;
+    expect(by("<dc:creator><![CDATA[Ana Ruiz]]></dc:creator><dc:creator>Bo Li</dc:creator>")).toBe("Ana Ruiz, Bo Li");
+    expect(by("<author>news@a.com (Ana Ruiz)</author>")).toBe("Ana Ruiz");
+    expect(by("<author>news@a.com</author>")).toBeNull();
+    expect(by("<author><name>Ana Ruiz</name><email>a@a.com</email></author>")).toBe("Ana Ruiz");
   });
 
   it("reads Atom entries", () => {

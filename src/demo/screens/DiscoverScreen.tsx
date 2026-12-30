@@ -3,6 +3,7 @@ import { Globe } from "lucide-react";
 import { useDemo } from "../DemoContext";
 import { supabase } from "@/integrations/supabase/client";
 import { smartFetch } from "@/lib/smartFetch";
+import { useFeedScroll } from "@/lib/feedSpot";
 import { TTL } from "@/lib/ttl";
 import { LiveNewsTicker, type TickerItem } from "../components/discover/LiveNewsTicker";
 import { TopicOfTheDay, type TopicOfDay } from "../components/discover/TopicOfTheDay";
@@ -55,6 +56,7 @@ const GlobalLeadersTile = ({ onClick }: { onClick: () => void }) => (
 export const DiscoverScreen = () => {
   const { registerScrollContainer } = useDemo();
   const scrollRef = useRef<HTMLDivElement>(null);
+  useFeedScroll("discover", scrollRef);
   useEffect(() => registerScrollContainer("discover", scrollRef), [registerScrollContainer]);
 
   const [ticker, setTicker] = useState<TickerItem[]>([]);
@@ -134,7 +136,7 @@ export const DiscoverScreen = () => {
         </h1>
       </header>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} data-feed-scroll="discover" className="min-h-0 flex-1 overflow-y-auto">
         {/* Ticker */}
         <div className="mb-4">
           <LiveNewsTicker items={ticker} />

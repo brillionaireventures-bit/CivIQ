@@ -14,6 +14,32 @@ export type Database = {
   }
   public: {
     Tables: {
+      analytics_events: {
+        Row: {
+          article_key: string
+          created_at: string
+          event: string
+          id: number
+          platform: string
+          source: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          article_key: string
+          created_at?: string
+          event: string
+          platform: string
+          source?: string | null
+        }
+        Update: {
+          article_key?: string
+          created_at?: string
+          event?: string
+          platform?: string
+          source?: string | null
+        }
+        Relationships: []
+      }
       api_cache: {
         Row: {
           cache_key: string
@@ -130,14 +156,52 @@ export type Database = {
         }
         Relationships: []
       }
+      licensed_sources: {
+        Row: {
+          allow_ai_summary: boolean
+          allow_full_text: boolean
+          allow_image: boolean
+          allow_reader: boolean
+          notes: string | null
+          reviewed_at: string | null
+          source: string
+          terms_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          allow_ai_summary?: boolean
+          allow_full_text?: boolean
+          allow_image?: boolean
+          allow_reader?: boolean
+          notes?: string | null
+          reviewed_at?: string | null
+          source: string
+          terms_url?: string | null
+        }
+        Update: {
+          allow_ai_summary?: boolean
+          allow_full_text?: boolean
+          allow_image?: boolean
+          allow_reader?: boolean
+          notes?: string | null
+          reviewed_at?: string | null
+          source?: string
+          terms_url?: string | null
+        }
+        Relationships: []
+      }
       news_articles: {
         Row: {
+          ai_summarized_at: string | null
+          article_key: string
+          author: string | null
           category: string | null
           created_at: string
           id: string
           image_url: string | null
           published_at: string | null
           source: string
+          source_summary: string | null
           summary: string | null
           tags: string[] | null
           title: string
@@ -145,24 +209,32 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_summarized_at?: string | null
+          article_key?: string
+          author?: string | null
           category?: string | null
           created_at?: string
           id?: string
           image_url?: string | null
           published_at?: string | null
           source: string
+          source_summary?: string | null
           summary?: string | null
           tags?: string[] | null
           title: string
           url: string
         }
         Update: {
+          ai_summarized_at?: string | null
+          article_key?: string
+          author?: string | null
           category?: string | null
           created_at?: string
           id?: string
           image_url?: string | null
           published_at?: string | null
           source?: string
+          source_summary?: string | null
           summary?: string | null
           tags?: string[] | null
           title?: string
