@@ -13,6 +13,7 @@ import { ZipDrillBar } from "@/components/world/ZipDrillBar";
 import { LocalRepsPanel } from "@/components/world/LocalRepsPanel";
 import { RepIQModal, type RepIQRep } from "@/components/RepIQModal";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useFeedView } from "@/lib/feedSpot";
 import { smartFetch } from "@/lib/smartFetch";
 import { TTL } from "@/lib/ttl";
 import { supabase } from "@/integrations/supabase/client";
@@ -191,6 +192,20 @@ const WorldViewInner: React.FC = () => {
     const map = mapRef.current;
     if (map) map.flyTo({ center: [c.lng, c.lat], zoom: 3.2, duration: 1400 });
   }, [openCountry]);
+
+  // Remembered so a refresh while reading a story reopens the same country.
+  const [savedCountry, saveCountry] = useFeedView("world-country", "", ["", ...Object.keys(COUNTRY_DATA)]);
+  useEffect(() => {
+    if (savedCountry) openCountry(COUNTRY_DATA[savedCountry]);
+    // Only when the screen first loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const countryCode = country?.code ?? "";
+  const countrySeen = useRef(false);
+  useEffect(() => {
+    if (countryCode) countrySeen.current = true;
+    if (countrySeen.current) saveCountry(countryCode);
+  }, [countryCode, saveCountry]);
 
   const filtered = useMemo(() => {
     if (!search.trim()) return [] as string[];

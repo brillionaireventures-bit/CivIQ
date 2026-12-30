@@ -1,9 +1,13 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ExternalLink, RefreshCw } from "lucide-react";
+import { ArrowLeft, ChevronRight, ExternalLink, RefreshCw } from "lucide-react";
+import { NewsLink } from "@/components/news/NewsLink";
 import { NEWS_SOURCES, type NewsBias } from "@/data/newsSources";
 import { useLiveNews } from "@/hooks/useLiveNews";
+import { useReaderOpen } from "@/hooks/useReaderOpen";
+import { useFeedScroll, useFeedView } from "@/lib/feedSpot";
+import { useSourceRules } from "@/services/sourceRulesService";
 import { getAllNews } from "@/services/newsService";
 
 const BIAS_COLOR: Record<NewsBias, string> = {
@@ -23,13 +27,20 @@ const fmtDate = (iso: string) => {
   return `${Math.round(diff / 24)}d ago`;
 };
 
+const SOURCE_TABS: string[] = ["All", ...Object.keys(NEWS_SOURCES)];
+
 const News = () => {
-  const [source, setSource] = useState("All");
+  const [source, setSource] = useFeedView("newsroom-source", "All", SOURCE_TABS);
+  useFeedScroll("window");
+  const readerOpen = useReaderOpen();
+  const rulesFor = useSourceRules();
   useLiveNews();
   const { data, isFetching, isLoading, isError, refetch } = useQuery({
     queryKey: ["news", "all", source],
     queryFn: () => getAllNews(source === "All" ? undefined : source),
-    staleTime: 60 * 1000,
+    // Hold still while an article is open on top, once there is something to show.
+    enabled: (q) => !readerOpen || q.state.data === undefined,
+    staleTime: 5 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000,
   });
 
@@ -61,7 +72,7 @@ const News = () => {
         </div>
 
         <div className="container flex gap-1.5 overflow-x-auto pb-3">
-          {["All", ...Object.keys(NEWS_SOURCES)].map((s) => {
+          {SOURCE_TABS.map((s) => {
             const active = source === s;
             return (
               <button
@@ -91,10 +102,10 @@ const News = () => {
               const info = NEWS_SOURCES[item.source.name];
               return (
               <li key={item.url}>
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <NewsLink
+                  id={item.key}
+                  url={item.url}
+                  source={item.source.name}
                   className="group flex h-full flex-col rounded-xl border border-border/60 bg-card p-4 transition hover:border-border hover:shadow-soft"
                 >
                   <div className="mb-2 flex items-center gap-2">
@@ -117,10 +128,15 @@ const News = () => {
                   <div className="mt-auto flex items-center justify-between pt-3 text-[10px] text-muted-foreground">
                     <span>{fmtDate(item.publishedAt)}</span>
                     <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-primary">
-                      Read <ExternalLink className="h-3 w-3" />
+                      Read{" "}
+                      {rulesFor(item.source.name).reader ? (
+                        <ChevronRight className="h-3 w-3" />
+                      ) : (
+                        <ExternalLink className="h-3 w-3" />
+                      )}
                     </span>
                   </div>
-                </a>
+                </NewsLink>
               </li>
               );
             })}

@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
+import { NewsLink } from "@/components/news/NewsLink";
 import { useLiveNews } from "@/hooks/useLiveNews";
+import { useReaderOpen } from "@/hooks/useReaderOpen";
+import { useSourceRules } from "@/services/sourceRulesService";
 import {
   getCivicNews,
   getNewsByTopic,
@@ -40,6 +43,7 @@ export const LiveNewsList = ({ source, limit = 10, compact, className }: Props) 
       : ["news", "rep", source.name];
 
   useLiveNews();
+  const readerOpen = useReaderOpen();
   const { data, isLoading, isError } = useQuery({
     queryKey: key,
     queryFn: () => {
@@ -47,7 +51,9 @@ export const LiveNewsList = ({ source, limit = 10, compact, className }: Props) 
       if (source.mode === "topic") return getNewsByTopic(source.topic);
       return getNewsForRepresentative(source.name);
     },
-    staleTime: 60 * 1000,
+    // Hold still while an article is open on top, once there is something to show.
+    enabled: (q) => !readerOpen || q.state.data === undefined,
+    staleTime: 5 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000,
     retry: 1,
   });
@@ -99,16 +105,18 @@ export const LiveNewsList = ({ source, limit = 10, compact, className }: Props) 
 };
 
 const NewsRow = ({ article }: { article: NewsStory }) => {
+  const rules = useSourceRules()(article.source.name);
+  const Arrow = rules.reader ? ChevronRight : ExternalLink;
   return (
     <li>
-      <a
-        href={article.url}
-        target="_blank"
-        rel="noopener noreferrer"
+      <NewsLink
+        id={article.key}
+        url={article.url}
+        source={article.source.name}
         className="group flex gap-3 rounded-xl border border-border/60 bg-card p-3 transition hover:border-accent/50"
       >
         <img
-          src={article.urlToImage ?? FALLBACK_IMG}
+          src={(rules.image && article.urlToImage) || FALLBACK_IMG}
           alt=""
           loading="lazy"
           onError={(e) => {
@@ -121,7 +129,7 @@ const NewsRow = ({ article }: { article: NewsStory }) => {
             <span className="font-semibold text-foreground">{article.source.name}</span>
             <span>·</span>
             <span>{timeAgo(article.publishedAt)}</span>
-            <ExternalLink className="ml-auto h-3 w-3 opacity-60 transition group-hover:opacity-100" />
+            <Arrow className="ml-auto h-3 w-3 opacity-60 transition group-hover:opacity-100" />
           </div>
           <h4 className="mt-1 line-clamp-2 text-sm font-semibold leading-snug">
             {article.title}
@@ -132,7 +140,7 @@ const NewsRow = ({ article }: { article: NewsStory }) => {
             </p>
           )}
         </div>
-      </a>
+      </NewsLink>
     </li>
   );
 };

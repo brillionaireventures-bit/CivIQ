@@ -1,8 +1,12 @@
 // News comes from our own database. The fetch-news-background edge function
 // reads the RSS feeds every 5 minutes and saves new stories to news_articles.
 import { supabase } from "@/integrations/supabase/client";
+import { smartFetch } from "@/lib/smartFetch";
+import { TTL } from "@/lib/ttl";
 
 export interface NewsStory {
+  /** Stable id made from the address, used in /news/:id. */
+  key: string;
   source: { id: string | null; name: string };
   author: string | null;
   title: string;
@@ -13,9 +17,12 @@ export interface NewsStory {
   content: string | null;
 }
 
-const COLUMNS = "title,summary,url,image_url,source,published_at,created_at";
-
 interface Row {
+  id: string;
+  article_key?: string;
+  author?: string | null;
+  source_summary?: string | null;
+  ai_summarized_at?: string | null;
   title: string;
   summary: string | null;
   url: string;
@@ -26,8 +33,9 @@ interface Row {
 }
 
 const toStory = (r: Row): NewsStory => ({
+  key: r.article_key ?? r.id,
   source: { id: null, name: r.source },
-  author: null,
+  author: r.author ?? null,
   title: r.title,
   description: r.summary,
   url: r.url,
@@ -35,6 +43,51 @@ const toStory = (r: Row): NewsStory => ({
   publishedAt: r.published_at ?? r.created_at,
   content: null,
 });
+
+export interface Article {
+  key: string;
+  source: string;
+  title: string;
+  author: string | null;
+  /** The publisher's own feed text, never the AI rewrite the cards may show. */
+  description: string | null;
+  url: string;
+  imageUrl: string | null;
+  publishedAt: string;
+}
+
+export class ArticleNotFoundError extends Error {}
+
+export const toArticle = (r: Row): Article => ({
+  key: r.article_key ?? r.id,
+  source: r.source,
+  title: r.title,
+  author: r.author ?? null,
+  description: (r.ai_summarized_at ? r.source_summary : r.summary) ?? null,
+  url: r.url,
+  imageUrl: r.image_url,
+  publishedAt: r.published_at ?? r.created_at,
+});
+
+const ARTICLE_KEY = /^[0-9a-f]{32}$/;
+const ROW_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** One story, by its article key or by the row id that the ticker's cards carry. */
+export function getArticle(rawId: string): Promise<Article> {
+  const id = rawId.toLowerCase();
+  const column = ARTICLE_KEY.test(id) ? "article_key" : ROW_ID.test(id) ? "id" : null;
+  if (!column) return Promise.reject(new ArticleNotFoundError());
+  return smartFetch(
+    `article:${id}`,
+    async () => {
+      const { data, error } = await supabase.from("news_articles").select("*").eq(column, id).maybeSingle();
+      if (error) throw error;
+      if (!data) throw new ArticleNotFoundError();
+      return toArticle(data as Row);
+    },
+    TTL.ARTICLE,
+  );
+}
 
 interface Filter {
   source?: string;
@@ -48,7 +101,7 @@ interface Filter {
 export const searchText = (s: string) => s.replace(/[^\p{L}\p{N}\s.'-]/gu, " ").replace(/\s+/g, " ").trim();
 
 async function latest({ source, category, tag, about }: Filter, limit = 20): Promise<NewsStory[]> {
-  let query = supabase.from("news_articles").select(COLUMNS);
+  let query = supabase.from("news_articles").select("*");
   if (source) query = query.eq("source", source);
   if (category) query = query.eq("category", category);
   if (tag) query = query.contains("tags", [tag]);
@@ -69,7 +122,7 @@ export const getCivicNews = () => latest({ category: "politics" });
 /** US and world stories for the newsroom page, from one source or all of them. */
 export const getAllNews = (source?: string) => latest({ source }, source ? 60 : 200);
 
-export const getNewsByTopic = (topic: string) => latest({ about: topic });
+export const getNewsByTopic = (topic: string, limit?: number) => latest({ about: topic }, limit);
 
 export const getNewsForRepresentative = (name: string) => latest({ about: name });
 

@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { CountryProfile, NewsItem } from "@/civiq-world/types";
 import { fetchCountryNews, generateCountryBriefing } from "@/civiq-world/lib/api";
 import { CountryLeadersPanel } from "./CountryLeadersPanel";
 import { usePanels } from "./PanelManager";
+import { NewsLink } from "@/components/news/NewsLink";
+import { useFeedScroll, useFeedView } from "@/lib/feedSpot";
 
 const SURFACE_RGBA = "rgba(17,24,39,0.92)";
 const BORDER = "#1E2D45";
@@ -24,7 +26,10 @@ interface Props {
 }
 
 export const CountryPanelOverlay: React.FC<Props> = ({ country, onClose, isMobile }) => {
-  const [tab, setTab] = useState<Tab>("leaders");
+  const [tab, setTab] = useFeedView<Tab>("country-tab", "leaders", TABS.map((t) => t.id));
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useFeedScroll("country", scrollRef);
+  const shownCountry = useRef(country.code);
   const [news, setNews] = useState<NewsItem[] | null>(null);
   const [briefing, setBriefing] = useState<string | null>(null);
   const [loadingNews, setLoadingNews] = useState(false);
@@ -32,10 +37,12 @@ export const CountryPanelOverlay: React.FC<Props> = ({ country, onClose, isMobil
   const { openRep, toggleZip } = usePanels();
 
   useEffect(() => {
+    if (shownCountry.current === country.code) return;
+    shownCountry.current = country.code;
     setNews(null);
     setBriefing(null);
     setTab("leaders");
-  }, [country.code]);
+  }, [country.code, setTab]);
 
   useEffect(() => {
     if (tab === "news" && news === null) {
@@ -147,7 +154,7 @@ export const CountryPanelOverlay: React.FC<Props> = ({ country, onClose, isMobil
       </div>
 
       {/* Content */}
-      <div style={{ flex: 1, overflowY: "auto", padding: 16 }}>
+      <div ref={scrollRef} data-feed-scroll="country" style={{ flex: 1, overflowY: "auto", padding: 16 }}>
         {tab === "leaders" && (
           country.code === "US" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -200,7 +207,7 @@ export const CountryPanelOverlay: React.FC<Props> = ({ country, onClose, isMobil
               </div>
             ) : news && news.length > 0 ? (
               news.map((item) => (
-                <a key={item.id} href={item.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
+                <NewsLink key={item.id} id={item.id} url={item.url} source={item.source} style={{ textDecoration: "none" }}>
                   <div style={{ background: "rgba(15,20,32,0.85)", border: `1px solid ${BORDER}`, borderRadius: 8, padding: 12, borderLeft: `3px solid ${ACCENT}` }}>
                     <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 14, fontWeight: 700, color: TEXT, lineHeight: 1.35, marginBottom: 6 }}>
                       {item.title}
@@ -215,7 +222,7 @@ export const CountryPanelOverlay: React.FC<Props> = ({ country, onClose, isMobil
                       <span>{new Date(item.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
                     </div>
                   </div>
-                </a>
+                </NewsLink>
               ))
             ) : (
               <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 12, color: MUTED, textAlign: "center", padding: 32 }}>

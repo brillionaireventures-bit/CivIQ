@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { NewsLink } from "@/components/news/NewsLink";
 
 export interface TickerItem {
   id: string;
@@ -21,11 +22,11 @@ function TickerRow({ items }: { items: TickerItem[] }) {
   return (
     <>
       {items.map((item) => (
-        <a
+        <NewsLink
           key={item.id}
-          href={item.url}
-          target="_blank"
-          rel="noopener noreferrer"
+          id={item.id}
+          url={item.url}
+          source={item.source}
           className="inline-flex shrink-0 items-center gap-2 px-4 text-[14px] transition hover:opacity-80"
           style={{ color: "#E5E7EB", fontFamily: "'DM Sans', sans-serif" }}
         >
@@ -35,7 +36,7 @@ function TickerRow({ items }: { items: TickerItem[] }) {
             {item.source} · {timeAgo(item.publishedAt)}
           </span>
           <span className="mx-2 text-[11px]" style={{ color: "#374151" }}>|</span>
-        </a>
+        </NewsLink>
       ))}
     </>
   );

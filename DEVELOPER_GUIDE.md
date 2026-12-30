@@ -23,6 +23,7 @@ TTLs live in `src/lib/ttl.ts`. Raise them for stable data.
 Located in `supabase/functions/`. Each has its own `index.ts` and shares CORS via `_shared/cors.ts`. Deploy with `supabase functions deploy`.
 
 ## FAQ
+- **Linking to a story?** Wrap the card in `src/components/news/NewsLink.tsx`. It opens `/news/:id`, or the publisher directly when `licensed_sources.allow_reader` is off. Only show a publisher's image when `useSourceRules()` allows it.
 - **News not loading?** News comes from the RSS feeds listed in `supabase/functions/_shared/rss.ts`; no API key is needed. The `fetch-news` cron job runs `fetch-news-background` every 5 minutes. Look at `last_error` and `last_success_at` in the `news_feed_status` table to see which feed is failing.
 - **Officials missing?** Check `OPENSTATES_KEY` and that the zip is a valid US zip.
 - **Slow?** Raise TTLs in `src/lib/ttl.ts` for stable data.

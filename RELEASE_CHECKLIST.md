@@ -24,7 +24,7 @@ Status: improved source and generated native projects; not submission-ready.
 1. Run `npm ci`, configure `.env.local`, then run typecheck, tests, and production build.
 2. Run `npm run native:sync` to copy the latest web build into both native projects.
 3. Open iOS in Xcode on macOS; set signing team and identifiers, review privacy manifests, and archive for TestFlight.
-4. Open Android in Android Studio; configure signing and validate target SDK requirements in Play Console, then build an AAB for internal testing.
+4. Open Android in Android Studio; configure signing and validate target SDK requirements in Play Console, then build an AAB for internal testing. Set `minSdkVersion = 26` in `android/variables.gradle` first; `@capacitor/inappbrowser` needs it. Keep that plugin on 4.x while the app is on Capacitor 8.
 5. Prepare accurate screenshots, support/privacy URLs, age/content ratings, and review notes. Complete account-specific testing gates shown in the consoles.
 6. Submit only after device and production-data verification. Approval is determined by Apple and Google.
 

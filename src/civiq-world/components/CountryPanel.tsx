@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { CountryProfile, PanelTab, NewsItem, Leader } from "../types";
 import { getStabilityColor, getStabilityLabel } from "../data/countries";
 import { fetchCountryNews, generateCountryBriefing } from "../lib/api";
+import { NewsLink } from "@/components/news/NewsLink";
 import { FundingRow } from "./FundingRow";
 import { CountryLeadersPanel } from "@/components/world/CountryLeadersPanel";
 
@@ -263,7 +264,7 @@ const NewsCard: React.FC<{ item: NewsItem }> = ({ item }) => {
   const sentimentColor = SENTIMENT_COLORS[item.sentiment || "neutral"];
   const timeAgo = new Date(item.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return (
-    <a href={item.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
+    <NewsLink id={item.id} url={item.url} source={item.source} style={{ textDecoration: "none" }}>
       <div style={{ background: "rgba(14,18,32,0.9)", border: "1px solid rgba(184,148,60,0.1)", borderRadius: 4, padding: "10px 12px", borderLeft: `2px solid ${sentimentColor}`, cursor: "pointer", transition: "border-color 0.2s" }}>
         <div style={{ fontSize: 11, color: "#e8e4d8", lineHeight: 1.45, marginBottom: 5, fontWeight: 500 }}>{item.title}</div>
         {item.summary && <p style={{ fontSize: 9, color: "rgba(232,228,216,0.45)", lineHeight: 1.5, margin: "0 0 6px" }}>{item.summary}</p>}
@@ -272,7 +273,7 @@ const NewsCard: React.FC<{ item: NewsItem }> = ({ item }) => {
           <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 7, color: "rgba(184,148,60,0.35)" }}>{timeAgo}</span>
         </div>
       </div>
-    </a>
+    </NewsLink>
   );
 };
 
