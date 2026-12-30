@@ -1,105 +1,93 @@
-import { isCronRequest } from '../_shared/cron.ts'
-import { createClient } from 'npm:@supabase/supabase-js@2'
-import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
+// Scheduled job (every 5 minutes, from pg_cron). Checks each RSS feed and saves
+// only the stories that news_articles does not have yet. The table's unique url
+// keeps repeats out, and inserts reach open apps through Supabase Realtime.
+//
+// Most checks find nothing new, so each feed's ETag / Last-Modified is kept in
+// news_feed_status and sent back: an unchanged feed answers 304 with no body.
+import { corsHeaders, json } from "../_shared/cors.ts";
+import { serviceClient } from "../_shared/cache.ts";
+import { isCronRequest } from "../_shared/cron.ts";
+import { type Feed, FEEDS, parseFeed } from "../_shared/rss.ts";
 
-const FEEDS: { source: string; url: string; category: string }[] = [
-  { source: 'Reuters', url: 'https://feeds.reuters.com/Reuters/PoliticsNews', category: 'politics' },
-  { source: 'NPR', url: 'https://feeds.npr.org/1014/rss.xml', category: 'politics' },
-  { source: 'PBS NewsHour', url: 'https://www.pbs.org/newshour/feeds/rss/politics', category: 'politics' },
-  { source: 'The Hill', url: 'https://thehill.com/rss/syndicator/19110', category: 'politics' },
-  { source: 'Congress.gov', url: 'https://www.congress.gov/rss/most-viewed-bills.xml', category: 'bills' },
-]
+const TIMEOUT_MS = 20_000;
 
-function tag(xml: string, name: string): string | null {
-  const m = xml.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)<\\/${name}>`, 'i'))
-  if (!m) return null
-  return m[1].replace(/<!\[CDATA\[|\]\]>/g, '').trim()
+interface FeedStatus {
+  url: string;
+  etag: string | null;
+  last_modified: string | null;
 }
 
-function attr(xml: string, name: string, attrName: string): string | null {
-  const m = xml.match(new RegExp(`<${name}[^>]*${attrName}=["']([^"']+)["']`, 'i'))
-  return m ? m[1] : null
-}
+type Client = ReturnType<typeof serviceClient>;
 
-function stripHtml(s: string | null): string | null {
-  if (!s) return null
-  return s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 600) || null
-}
+async function checkFeed(sb: Client, feed: Feed, prev: FeedStatus | undefined): Promise<number> {
+  const headers: Record<string, string> = {
+    "User-Agent": "CivIQBot/1.0 (+https://civiqforus.com)",
+    Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml",
+  };
+  if (prev?.etag) headers["If-None-Match"] = prev.etag;
+  if (prev?.last_modified) headers["If-Modified-Since"] = prev.last_modified;
 
-function parseFeed(xml: string, source: string, category: string) {
-  const items: any[] = []
-  const itemRe = /<(item|entry)[^>]*>([\s\S]*?)<\/\1>/gi
-  let m
-  while ((m = itemRe.exec(xml)) !== null) {
-    const body = m[2]
-    const title = tag(body, 'title')
-    const link = tag(body, 'link') || attr(body, 'link', 'href')
-    const pub = tag(body, 'pubDate') || tag(body, 'published') || tag(body, 'updated')
-    const desc = stripHtml(tag(body, 'description') || tag(body, 'summary') || tag(body, 'content'))
-    const img = attr(body, 'media:content', 'url') || attr(body, 'enclosure', 'url') || attr(body, 'media:thumbnail', 'url')
-    if (!title || !link) continue
-    items.push({
-      source,
-      title: title.slice(0, 500),
-      summary: desc,
-      url: link,
-      image_url: img,
-      category,
-      published_at: pub ? new Date(pub).toISOString() : null,
-      tags: [category, source.toLowerCase()],
-    })
+  const checkedAt = new Date().toISOString();
+  const res = await fetch(feed.url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  let added = 0;
+  if (res.status !== 304) {
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const xml = await res.text();
+    if (!/<(rss|feed|rdf:RDF)[\s>]/i.test(xml)) throw new Error("not an RSS feed");
+    const stories = parseFeed(xml, feed);
+    if (stories.length) {
+      const { data, error } = await sb
+        .from("news_articles")
+        .upsert(stories, { onConflict: "url", ignoreDuplicates: true })
+        .select("id");
+      if (error) throw new Error(`database: ${error.message}`);
+      added = data?.length ?? 0;
+    }
   }
-  return items
+
+  // Saved last: if storing the stories failed, the next run reads the feed again.
+  const { error } = await sb.from("news_feed_status").upsert({
+    url: feed.url,
+    source: feed.source,
+    etag: res.status === 304 ? prev?.etag ?? null : res.headers.get("etag"),
+    last_modified: res.status === 304 ? prev?.last_modified ?? null : res.headers.get("last-modified"),
+    last_checked_at: checkedAt,
+    last_success_at: checkedAt,
+    ...(added > 0 ? { last_new_story_at: checkedAt } : {}),
+    last_error: null,
+  });
+  if (error) console.error("news_feed_status", feed.url, error.message);
+  return added;
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (!(await isCronRequest(req))) return json({ error: "unauthorized" }, 401);
 
-  // Restrict to scheduled callers (CRON_SECRET or the database's Vault token)
-  if (!(await isCronRequest(req))) {
-    return new Response(JSON.stringify({ error: 'unauthorized' }), {
-      status: 401,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
-  }
+  const sb = serviceClient();
+  const { data } = await sb.from("news_feed_status").select("url, etag, last_modified");
+  const status = new Map(((data ?? []) as FeedStatus[]).map((s) => [s.url, s]));
 
-
-
-  const supabase = createClient(
-    Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-  )
-
-  const results = await Promise.allSettled(
-    FEEDS.map(async (f) => {
-      const res = await fetch(f.url, { headers: { 'User-Agent': 'CivIQBot/1.0' } })
-      if (!res.ok) throw new Error(`${f.source}: ${res.status}`)
-      const xml = await res.text()
-      return parseFeed(xml, f.source, f.category)
+  let inserted = 0;
+  const feeds = await Promise.all(
+    FEEDS.map(async (feed) => {
+      try {
+        const added = await checkFeed(sb, feed, status.get(feed.url));
+        inserted += added;
+        return { source: feed.source, url: feed.url, added };
+      } catch (e) {
+        // One broken feed must not stop the others.
+        const message = (e as Error).message;
+        console.error("feed failed", feed.url, message);
+        await sb.from("news_feed_status").upsert({
+          url: feed.url,
+          source: feed.source,
+          last_checked_at: new Date().toISOString(),
+          last_error: message.slice(0, 300),
+        });
+        return { source: feed.source, url: feed.url, error: message };
+      }
     }),
-  )
-
-  let inserted = 0
-  const perFeed: Record<string, number | string> = {}
-  for (let i = 0; i < results.length; i++) {
-    const r = results[i]
-    const name = FEEDS[i].source
-    if (r.status === 'rejected') {
-      perFeed[name] = `error: ${r.reason?.message ?? r.reason}`
-      continue
-    }
-    const items = r.value
-    if (!items.length) { perFeed[name] = 0; continue }
-    const { data, error } = await supabase
-      .from('news_articles')
-      .upsert(items, { onConflict: 'url', ignoreDuplicates: true })
-      .select('id')
-    if (error) { perFeed[name] = `db error: ${error.message}`; continue }
-    perFeed[name] = data?.length ?? 0
-    inserted += data?.length ?? 0
-  }
-
-  return new Response(JSON.stringify({ inserted, perFeed }), {
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  })
-})
+  );
+  return json({ inserted, feeds });
+});

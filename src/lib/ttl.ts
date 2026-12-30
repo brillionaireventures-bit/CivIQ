@@ -1,6 +1,6 @@
 // Cache TTLs in minutes.
 export const TTL = {
-  NEWS_BY_COUNTRY: 30,
+  NEWS_BY_COUNTRY: 5,
   NEWS_BY_ZIP: 30,
   COUNTRY_PROFILE: 43200,
   WORLD_LEADERS: 4320,
@@ -11,5 +11,5 @@ export const TTL = {
   VOTE_RECORDS: 240,
   CENSUS_DEMOGRAPHICS: 129600,
   DISCOVERY_DAILY: 60,
-  NEWS_TICKER: 30,
+  NEWS_TICKER: 5,
 } as const;

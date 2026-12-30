@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
+import { useLiveNews } from "@/hooks/useLiveNews";
 import {
   getCivicNews,
   getNewsByTopic,
   getNewsForRepresentative,
   timeAgo,
-  type NewsApiArticle,
+  type NewsStory,
 } from "@/services/newsService";
 
 const FALLBACK_IMG =
@@ -38,6 +39,7 @@ export const LiveNewsList = ({ source, limit = 10, compact, className }: Props) 
       ? ["news", "topic", source.topic]
       : ["news", "rep", source.name];
 
+  useLiveNews();
   const { data, isLoading, isError } = useQuery({
     queryKey: key,
     queryFn: () => {
@@ -45,7 +47,8 @@ export const LiveNewsList = ({ source, limit = 10, compact, className }: Props) 
       if (source.mode === "topic") return getNewsByTopic(source.topic);
       return getNewsForRepresentative(source.name);
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
     retry: 1,
   });
 
@@ -95,7 +98,7 @@ export const LiveNewsList = ({ source, limit = 10, compact, className }: Props) 
   );
 };
 
-const NewsRow = ({ article }: { article: NewsApiArticle }) => {
+const NewsRow = ({ article }: { article: NewsStory }) => {
   return (
     <li>
       <a

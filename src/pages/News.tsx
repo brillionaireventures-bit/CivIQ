@@ -1,24 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ExternalLink, RefreshCw } from "lucide-react";
-import { RSS_FEEDS, type RssBias, type RssFeed } from "@/data/rssFeeds";
-import { fetchAllRssFeeds, type FeedResult, type RssItem } from "@/data/rssApi";
-import { fetchPoliticalNews } from "@/data/apiConfig";
+import { NEWS_SOURCES, type NewsBias } from "@/data/newsSources";
+import { useLiveNews } from "@/hooks/useLiveNews";
+import { getAllNews } from "@/services/newsService";
 
-const BIAS_COLOR: Record<RssBias, string> = {
+const BIAS_COLOR: Record<NewsBias, string> = {
   Left: "hsl(213 78% 52%)",
   "Center-Left": "hsl(210 70% 55%)",
   Center: "hsl(222 15% 45%)",
   "Center-Right": "hsl(15 75% 55%)",
   Right: "hsl(0 70% 50%)",
-  Official: "hsl(43 90% 50%)",
-};
-
-const NEWSAPI_FEED: RssFeed = {
-  name: "NewsAPI Top Politics",
-  url: "https://newsapi.org/v2/top-headlines",
-  bias: "Center",
-  icon: "🗞️",
 };
 
 const fmtDate = (iso: string) => {
@@ -30,57 +23,26 @@ const fmtDate = (iso: string) => {
   return `${Math.round(diff / 24)}d ago`;
 };
 
-type SourceFilter = "All" | string;
-
 const News = () => {
-  const [results, setResults] = useState<FeedResult[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [source, setSource] = useState<SourceFilter>("All");
+  const [source, setSource] = useState("All");
+  useLiveNews();
+  const { data, isFetching, isLoading, isError, refetch } = useQuery({
+    queryKey: ["news", "all", source],
+    queryFn: () => getAllNews(source === "All" ? undefined : source),
+    staleTime: 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
+  });
 
-  const load = async () => {
-    setLoading(true);
-    const [rss, newsapi] = await Promise.all([
-      fetchAllRssFeeds(),
-      fetchPoliticalNews(),
-    ]);
-    const newsFeed: FeedResult = {
-      feed: NEWSAPI_FEED,
-      items: newsapi.map((a) => ({
-        title: a.title,
-        link: a.url,
-        description: a.description ?? "",
-        pubDate: a.publishedAt ?? "",
-      })),
-      error: newsapi.length === 0 ? "no articles" : undefined,
-    };
-    setResults([newsFeed, ...rss]);
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  const allFeeds = useMemo<RssFeed[]>(() => [NEWSAPI_FEED, ...RSS_FEEDS], []);
-
-  const flat = useMemo(() => {
-    const filtered = source === "All" ? results : results.filter((r) => r.feed.name === source);
-    const items: { item: RssItem; feed: FeedResult["feed"] }[] = [];
-    filtered.forEach((r) => r.items.forEach((item) => items.push({ item, feed: r.feed })));
-    items.sort((a, b) => {
-      const ta = new Date(a.item.pubDate).getTime() || 0;
-      const tb = new Date(b.item.pubDate).getTime() || 0;
-      return tb - ta;
-    });
-    // dedupe by normalized title
+  const stories = useMemo(() => {
     const seen = new Set<string>();
-    return items.filter(({ item }) => {
-      const key = (item.title ?? "").trim().toLowerCase();
-      if (!key || seen.has(key)) return false;
+    return (data ?? []).filter((s) => {
+      // Two outlets can carry the same wire story under the same headline.
+      const key = s.title.toLowerCase();
+      if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
-  }, [results, source]);
+  }, [data]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -91,16 +53,15 @@ const News = () => {
           </Link>
           <h1 className="font-display text-lg font-bold">Politics Newsroom</h1>
           <button
-            onClick={load}
+            onClick={() => refetch()}
             className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs hover:bg-muted"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
           </button>
         </div>
 
         <div className="container flex gap-1.5 overflow-x-auto pb-3">
-          {(["All", ...allFeeds.map((f) => f.name)] as SourceFilter[]).map((s) => {
-            const feed = allFeeds.find((f) => f.name === s);
+          {["All", ...Object.keys(NEWS_SOURCES)].map((s) => {
             const active = source === s;
             return (
               <button
@@ -110,7 +71,7 @@ const News = () => {
                   active ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:bg-muted/70"
                 }`}
               >
-                {feed?.icon ?? "📰"} {s}
+                {NEWS_SOURCES[s]?.icon ?? "📰"} {s}
               </button>
             );
           })}
@@ -118,16 +79,20 @@ const News = () => {
       </header>
 
       <main className="container py-6">
-        {loading && results.length === 0 ? (
-          <p className="py-12 text-center text-sm text-muted-foreground">Loading feeds…</p>
-        ) : flat.length === 0 ? (
+        {isLoading ? (
+          <p className="py-12 text-center text-sm text-muted-foreground">Loading news…</p>
+        ) : isError ? (
+          <p className="py-12 text-center text-sm text-muted-foreground">Could not load news. Try Refresh.</p>
+        ) : stories.length === 0 ? (
           <p className="py-12 text-center text-sm text-muted-foreground">No articles available.</p>
         ) : (
           <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {flat.map(({ item, feed }, i) => (
-              <li key={`${feed.name}-${i}`}>
+            {stories.map((item) => {
+              const info = NEWS_SOURCES[item.source.name];
+              return (
+              <li key={item.url}>
                 <a
-                  href={item.link}
+                  href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group flex h-full flex-col rounded-xl border border-border/60 bg-card p-4 transition hover:border-border hover:shadow-soft"
@@ -135,11 +100,11 @@ const News = () => {
                   <div className="mb-2 flex items-center gap-2">
                     <span
                       className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
-                      style={{ background: BIAS_COLOR[feed.bias] }}
+                      style={{ background: BIAS_COLOR[info?.bias ?? "Center"] }}
                     >
-                      {feed.icon} {feed.name}
+                      {info?.icon ?? "📰"} {item.source.name}
                     </span>
-                    <span className="text-[10px] text-muted-foreground">{feed.bias}</span>
+                    {info?.bias && <span className="text-[10px] text-muted-foreground">{info.bias}</span>}
                   </div>
                   <h3 className="text-sm font-semibold leading-snug group-hover:text-primary">
                     {item.title}
@@ -150,26 +115,16 @@ const News = () => {
                     </p>
                   )}
                   <div className="mt-auto flex items-center justify-between pt-3 text-[10px] text-muted-foreground">
-                    <span>{fmtDate(item.pubDate)}</span>
+                    <span>{fmtDate(item.publishedAt)}</span>
                     <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-primary">
                       Read <ExternalLink className="h-3 w-3" />
                     </span>
                   </div>
                 </a>
               </li>
-            ))}
+              );
+            })}
           </ul>
-        )}
-
-        {!loading && results.some((r) => r.error) && (
-          <div className="mt-6 rounded-lg border border-border/60 bg-muted/40 p-3 text-xs text-muted-foreground">
-            <p className="font-semibold">Some feeds couldn't be loaded:</p>
-            <ul className="mt-1 list-disc pl-5">
-              {results.filter((r) => r.error).map((r) => (
-                <li key={r.feed.name}>{r.feed.name}</li>
-              ))}
-            </ul>
-          </div>
         )}
       </main>
     </div>

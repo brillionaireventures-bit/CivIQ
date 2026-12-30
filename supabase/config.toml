@@ -9,9 +9,6 @@ verify_jwt = false
 [functions.openstates-api]
 verify_jwt = false
 
-[functions.newsdata-api]
-verify_jwt = false
-
 [functions.country-briefing]
 verify_jwt = false
 

@@ -1,4 +1,5 @@
 import { getSecret } from "../_shared/env.ts";
+import { latestHeadlines } from "../_shared/headlines.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -57,7 +58,7 @@ Deno.serve(async (req) => {
 
 async function buildPayload(supabase: ReturnType<typeof createClient>) {
   // 1) News headlines
-  const newsHeadlines = await fetchHeadlines();
+  const newsHeadlines = await latestHeadlines(10).catch(() => []);
 
   // 2) Topic of the day — derive from most recent votes_live category
   const { data: voteRows } = await supabase
@@ -174,31 +175,6 @@ async function buildLeader(trendingBill: { congress?: number | null; bill_number
       "Tap View Record for full voting history",
     ],
   };
-}
-
-async function fetchHeadlines() {
-  const key = getSecret("NEWSAPI_KEY");
-  if (!key) return [];
-  try {
-    const url =
-      `https://newsapi.org/v2/everything` +
-      `?q=${encodeURIComponent("congress OR legislation OR senate OR house")}` +
-      `&sources=reuters,associated-press,the-hill,politico,npr,axios` +
-      `&language=en&sortBy=publishedAt&pageSize=10&apiKey=${key}`;
-    const r = await fetch(url, { headers: { "User-Agent": "CivIQ/1.0" } });
-    if (!r.ok) return [];
-    const j = await r.json();
-    return (j.articles ?? []).slice(0, 10).map((a: Record<string, unknown>, i: number) => ({
-      id: `n-${i}`,
-      source: (a.source as { name?: string })?.name ?? "News",
-      sourceIcon: "📰",
-      title: String(a.title ?? ""),
-      url: String(a.url ?? "#"),
-      publishedAt: String(a.publishedAt ?? new Date().toISOString()),
-    }));
-  } catch {
-    return [];
-  }
 }
 
 async function getUserQuizStatus(req: Request, supabase: ReturnType<typeof createClient>) {
