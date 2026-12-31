@@ -13,4 +13,5 @@ export const TTL = {
   DISCOVERY_DAILY: 60,
   NEWS_TICKER: 5,
   ARTICLE: 1440,
+  ARTICLE_CONTEXT: 240,
 } as const;

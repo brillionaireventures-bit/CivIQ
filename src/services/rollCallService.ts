@@ -9,6 +9,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { smartFetch } from "@/lib/smartFetch";
 import { TTL } from "@/lib/ttl";
+import { congressAt } from "@/lib/bills";
 import {
   cacheGet,
   cacheSet,
@@ -18,7 +19,7 @@ import {
   type VoteRecord,
 } from "@/data/apiConfig";
 
-const CURRENT_CONGRESS = 119;
+const CURRENT_CONGRESS = congressAt(Date.now());
 type Chamber = "House" | "Senate";
 
 interface MemberVote {

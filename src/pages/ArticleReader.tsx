@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import { ArrowLeft, ExternalLink, Share2 } from "lucide-react";
 import { toast } from "sonner";
+import { WhyItMatters } from "@/components/news/WhyItMatters";
 import { NEWS_SOURCES } from "@/data/newsSources";
 import { openArticle, safeWebUrl } from "@/lib/openArticle";
 import { trackArticleEvent } from "@/services/analyticsService";
@@ -139,7 +140,10 @@ const ArticleReader = () => {
             onNewsroom={() => navigate("/news", { replace: true })}
           />
         ) : showsStory ? (
-          <Story article={article} image={rules.image ? safeWebUrl(article.imageUrl) : null} />
+          <>
+            <Story article={article} image={rules.image ? safeWebUrl(article.imageUrl) : null} />
+            <WhyItMatters key={article.key} article={article} />
+          </>
         ) : (
           <div className="space-y-5 pt-10 text-center">
             <p style={{ color: BODY }}>This story can only be read on {article.source}.</p>

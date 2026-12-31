@@ -47,3 +47,6 @@ verify_jwt = false
 
 [functions.ai-summarize-news]
 verify_jwt = false
+
+[functions.article-context]
+verify_jwt = false

@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { VoteRecord } from "@/data/apiConfig";
 import { fetchRecentVotesForMember } from "@/services/rollCallService";
 import { getMember } from "@/services/congressService";
+import { billThreadId } from "@/lib/bills";
 
 export interface LiveFloorVote {
   id: string;
@@ -55,7 +56,7 @@ function fromVoteRecord(v: VoteRecord, i: number): LiveFloorVote {
   const billNumber = /^roll call/i.test(v.billNumber) ? null : v.billNumber.replace(/\s+/g, "");
   return {
     id: `${v.source}-${v.voteDate}-${v.billNumber}-${i}`,
-    billId: billNumber ?? v.billNumber,
+    billId: billNumber ? billThreadId(billNumber, v.congress, v.source) : v.billNumber,
     billNumber,
     // House vote types ("Yea-and-Nay", "Recorded Vote") aren't useful as titles;
     // LegiScan's descriptions ("On Passage of the Bill") are.
